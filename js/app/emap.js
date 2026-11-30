@@ -30,10 +30,13 @@ define([
     zoom: 16
   }
 
-  var map    = undefined
-  var player = undefined
-  var origin = undefined
-  var zones  = []
+  var map               = undefined
+  var player            = undefined
+  var origin            = undefined
+  var zones             = []
+  var clickToMoveActive = false
+  var clickToMoveBtn    = undefined
+  var zoneDrawer        = undefined
 
   function _loadMapView() {
     try {
@@ -94,6 +97,254 @@ define([
     map.panTo(location)
   }
 
+  function _setClickToMove(enabled) {
+    clickToMoveActive = !!enabled
+    if (clickToMoveBtn && typeof clickToMoveBtn.setActive === "function")
+      clickToMoveBtn.setActive(clickToMoveActive)
+    if (map && typeof map.getContainer === "function") {
+      var container = map.getContainer()
+      if (container) {
+        if (clickToMoveActive)
+          L.DomUtil.addClass(container, "webwigo-click-to-move-active")
+        else
+          L.DomUtil.removeClass(container, "webwigo-click-to-move-active")
+      }
+    }
+  }
+
+  function _formatDistanceMeters(playerLoc, targetLoc) {
+    if (!playerLoc || !targetLoc)
+      return "—"
+    try {
+      var meters = L.latLng(playerLoc.lat, playerLoc.lng).distanceTo(
+        L.latLng(targetLoc.lat, targetLoc.lng)
+      )
+      if (!isFinite(meters))
+        return "—"
+      var rounded = Math.round(meters)
+      return rounded.toLocaleString() + " m"
+    } catch (e) {
+      return "—"
+    }
+  }
+
+  function _jumpToZone(zone) {
+    if (!map || !player || !zone || !zone.center)
+      return
+
+    var clamped = mMAP.setPlayerLocation({
+      lat: zone.center.lat,
+      lng: zone.center.lng
+    })
+    player.setLatLng(clamped)
+
+    if (Array.isArray(zone.points) && zone.points.length >= 2) {
+      try {
+        var bounds = L.latLngBounds(zone.points)
+        bounds.extend(clamped)
+        if (bounds.isValid()) {
+          map.fitBounds(bounds, {
+            padding: [48, 48],
+            maxZoom: 17,
+            animate: true
+          })
+          return
+        }
+      } catch (e) {
+        // Fall back to setView below
+      }
+    }
+    map.setView(clamped, Math.max(map.getZoom(), 16), { animate: true })
+  }
+
+  function _createZoneDrawerControl() {
+    var ZoneDrawerControl = L.Control.extend({
+      options: {
+        position: "topright"
+      },
+
+      onAdd: function() {
+        var self = this
+        this._isOpen = false
+        this._zones = []
+
+        var container = L.DomUtil.create("div", "webwigo-zones-control leaflet-control")
+        this._container = container
+
+        var toggleBtn = L.DomUtil.create("button", "webwigo-zones-toggle", container)
+        toggleBtn.type = "button"
+        toggleBtn.title = "Show/hide cartridge zones quick-jump list"
+        toggleBtn.setAttribute("aria-expanded", "false")
+        this._toggleBtn = toggleBtn
+
+        var flagIcon = L.DomUtil.create("i", "fa fa-flag", toggleBtn)
+        flagIcon.setAttribute("aria-hidden", "true")
+
+        var labelSpan = L.DomUtil.create("span", "webwigo-zones-toggle-label", toggleBtn)
+        labelSpan.textContent = "Zones"
+
+        var countSpan = L.DomUtil.create("span", "webwigo-zones-count", toggleBtn)
+        countSpan.textContent = "0"
+        this._countEl = countSpan
+
+        var panel = L.DomUtil.create("div", "webwigo-zones-panel", container)
+        this._panel = panel
+
+        var header = L.DomUtil.create("div", "webwigo-zones-header", panel)
+        var title = L.DomUtil.create("span", "webwigo-zones-title", header)
+        title.textContent = "Cartridge Zones"
+
+        var closeBtn = L.DomUtil.create("button", "webwigo-zones-close", header)
+        closeBtn.type = "button"
+        closeBtn.title = "Close zones list"
+        closeBtn.setAttribute("aria-label", "Close zones list")
+        closeBtn.textContent = "\u00d7"
+
+        var listEl = L.DomUtil.create("div", "webwigo-zones-list", panel)
+        this._listEl = listEl
+
+        L.DomEvent.disableClickPropagation(container)
+        L.DomEvent.disableScrollPropagation(container)
+
+        L.DomEvent.on(toggleBtn, "click", function(e) {
+          L.DomEvent.stopPropagation(e)
+          L.DomEvent.preventDefault(e)
+          self.setOpen(!self._isOpen)
+        })
+
+        L.DomEvent.on(closeBtn, "click", function(e) {
+          L.DomEvent.stopPropagation(e)
+          L.DomEvent.preventDefault(e)
+          self.setOpen(false)
+        })
+
+        this.render()
+        return container
+      },
+
+      setOpen: function(open) {
+        this._isOpen = !!open
+        if (!this._container)
+          return
+        if (this._isOpen) {
+          L.DomUtil.addClass(this._container, "is-open")
+          if (this._toggleBtn)
+            this._toggleBtn.setAttribute("aria-expanded", "true")
+          this.render()
+        } else {
+          L.DomUtil.removeClass(this._container, "is-open")
+          if (this._toggleBtn)
+            this._toggleBtn.setAttribute("aria-expanded", "false")
+        }
+      },
+
+      updateZones: function(zoneList) {
+        this._zones = Array.isArray(zoneList) ? zoneList : []
+        if (this._countEl)
+          this._countEl.textContent = String(this._zones.length)
+        if (this._isOpen || this._zones.length === 0)
+          this.render()
+      },
+
+      refreshDistances: function() {
+        if (!this._isOpen || !this._zones || this._zones.length === 0)
+          return
+        var playerLoc = player ? player.getLatLng() : mMAP.getPlayerLocation()
+        var distNodes = this._listEl ? this._listEl.querySelectorAll("[data-zone-idx]") : []
+        if (!distNodes || distNodes.length !== this._zones.length) {
+          this.render()
+          return
+        }
+        for (var i = 0; i < this._zones.length; i++) {
+          var z = this._zones[i]
+          var el = distNodes[i]
+          if (el && z)
+            el.textContent = _formatDistanceMeters(playerLoc, z.center)
+        }
+      },
+
+      render: function() {
+        if (!this._listEl)
+          return
+
+        while (this._listEl.firstChild)
+          this._listEl.removeChild(this._listEl.firstChild)
+
+        if (!this._zones || this._zones.length === 0) {
+          var empty = document.createElement("div")
+          empty.className = "webwigo-zones-empty"
+          empty.textContent = "No zones loaded. Load and start a cartridge to list and jump to zones."
+          this._listEl.appendChild(empty)
+          return
+        }
+
+        var playerLoc = player ? player.getLatLng() : mMAP.getPlayerLocation()
+
+        for (var i = 0; i < this._zones.length; i++) {
+          (function(zone, listEl) {
+            var row = document.createElement("div")
+            row.className = "webwigo-zone-item" + (zone.active ? "" : " is-inactive")
+
+            var info = document.createElement("div")
+            info.className = "webwigo-zone-info"
+
+            var nameEl = document.createElement("div")
+            nameEl.className = "webwigo-zone-name"
+            nameEl.textContent = zone.name || ("Zone #" + zone.idx)
+            nameEl.title = nameEl.textContent
+            info.appendChild(nameEl)
+
+            var meta = document.createElement("div")
+            meta.className = "webwigo-zone-meta"
+
+            var badge = document.createElement("span")
+            if (zone.active && zone.visible) {
+              badge.className = "webwigo-zone-badge is-active"
+              badge.textContent = "Active"
+            } else if (zone.active) {
+              badge.className = "webwigo-zone-badge is-hidden"
+              badge.textContent = "Hidden"
+            } else {
+              badge.className = "webwigo-zone-badge is-inactive"
+              badge.textContent = "Inactive"
+            }
+            meta.appendChild(badge)
+
+            var dist = document.createElement("span")
+            dist.className = "webwigo-zone-dist"
+            dist.setAttribute("data-zone-idx", String(zone.idx))
+            dist.textContent = _formatDistanceMeters(playerLoc, zone.center)
+            meta.appendChild(dist)
+
+            info.appendChild(meta)
+            row.appendChild(info)
+
+            var jumpBtn = document.createElement("button")
+            jumpBtn.type = "button"
+            jumpBtn.className = "webwigo-zone-jump-btn"
+            jumpBtn.textContent = "Jump"
+            if (!zone.center) {
+              jumpBtn.disabled = true
+              jumpBtn.title = "Zone has no coordinates"
+            } else {
+              jumpBtn.title = "Move player to " + (zone.name || ("Zone #" + zone.idx))
+              L.DomEvent.on(jumpBtn, "click", function(e) {
+                L.DomEvent.stopPropagation(e)
+                L.DomEvent.preventDefault(e)
+                _jumpToZone(zone)
+              })
+            }
+            row.appendChild(jumpBtn)
+
+            listEl.appendChild(row)
+          })(this._zones[i], this._listEl)
+        }
+      }
+    })
+
+    return new ZoneDrawerControl()
+  }
+
   function _mapCreate(div, loc, zoom) {
     map = L.map(div, {
       minZoom     : 3,
@@ -148,6 +399,15 @@ define([
 
     // select default layer
     map.addLayer(osm)
+    if (typeof mMAP.setActiveBaseLayer === "function")
+      mMAP.setActiveBaseLayer("OpenStreetMap")
+
+    map.on("baselayerchange", function(e) {
+      if (e && e.name && typeof mMAP.setActiveBaseLayer === "function") {
+        var cleanName = String(e.name).replace(/&nbsp;/gi, " ").replace(/<[^>]*>/g, "").trim()
+        mMAP.setActiveBaseLayer(cleanName || "Unknown")
+      }
+    })
 
     // map controls
     L.control.layers(layers, {}, {
@@ -215,6 +475,20 @@ define([
       }
     }).addTo(map)
 
+    // Developer tool: toggleable Click-to-Move (Teleport Mode)
+    clickToMoveBtn = L.control.custombutton({
+      title      : "Enable Click-to-Move (click map to teleport player)",
+      activeTitle: "Click-to-Move enabled (click map to teleport player; click button to disable)",
+      icon       : "fa fa-map-pin fa-lg",
+      className  : "webwigo-click-to-move-control",
+      callback   : function() {
+        _setClickToMove(!clickToMoveActive)
+      }
+    }).addTo(map)
+
+    // Developer tool: Zone Quick-Jump drawer
+    zoneDrawer = _createZoneDrawerControl().addTo(map)
+
     L.control.scale({
       position: "bottomleft",
       maxWidth: 200
@@ -235,6 +509,23 @@ define([
     player.on("drag"   , _.throttle(_mapOnPlayerMove, 500))
     player.addTo(map)
 
+    // Click-to-Move map click handler (only acts when Click-to-Move is enabled)
+    map.on("click", function(e) {
+      if (!clickToMoveActive || !e || !e.latlng || !player)
+        return
+      var clamped = mMAP.setPlayerLocation({
+        lat: e.latlng.lat,
+        lng: e.latlng.lng
+      })
+      player.setLatLng(clamped)
+    })
+
+    // Allow Escape key to cleanly exit Click-to-Move mode
+    $(document).on("keydown.webwigoClickToMove", function(e) {
+      if (clickToMoveActive && e && (e.key === "Escape" || e.keyCode === 27))
+        _setClickToMove(false)
+    })
+
     // persist map pan/zoom changes
     map.on("moveend", _saveMapView)
     map.on("zoomend", _saveMapView)
@@ -252,6 +543,8 @@ define([
 
       mMAP.Create()
       mMAP.Start (origin)
+      if (zoneDrawer)
+        zoneDrawer.updateZones(mMAP.getZones())
 
       // fullpage plugin event: redraw map when section1 (= map) is loaded
       this.listenTo(App, "evt-app-on-section-loaded", function(anchor, index) {
@@ -269,6 +562,18 @@ define([
         player.setLatLng(loc)
         _mapPanTo(loc)
         origin = loc
+      })
+
+      // Update zone distances whenever player moves
+      this.listenTo(mMAP, "evt-map-set-player-location", _.throttle(function() {
+        if (zoneDrawer)
+          zoneDrawer.refreshDistances()
+      }, 200))
+
+      // Update Zone Quick-Jump list whenever zones change or reset
+      this.listenTo(mMAP, "evt-map-zones-updated", function(zoneList) {
+        if (zoneDrawer)
+          zoneDrawer.updateZones(zoneList)
       })
 
       // mMAP.Reset() event

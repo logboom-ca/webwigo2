@@ -50,7 +50,7 @@
           scrollingSpeed      : 500,
           autoScrolling       : true,
           scrollOverflow      : true,
-          normalScrollElements: "#header, .section, .ui-dialog-titlebar, #id-emul, #id-term",
+          normalScrollElements: "#header, .section, .ui-dialog-titlebar, #id-emul, #id-term, #id-inspector",
           afterRender: function() {
             require(["app/app1"], function(app) {
               app.init1()
@@ -106,6 +106,10 @@
         <li data-menuanchor="conf">
           <a id="id-tab-btn-conf" href="#conf" class="disabled"><i class="fa fa-cogs"></i></a>
         </li>
+        <li>|</li>
+        <li>
+          <a id="id-tab-btn-inspector" href="#" role="button" aria-expanded="false" aria-controls="id-inspector" title="Inspector &amp; Event Log"><i class="fa fa-bug"></i><span class="inspector-nav-label"> Inspector</span></a>
+        </li>
       </ul>
       <ul id="menu-right" class="menu">
         <li>
@@ -145,6 +149,7 @@
 
     <div id="id-emul"></div>
     <div id="id-term"></div>
+    <div id="id-inspector" class="webwigo-inspector-drawer" aria-hidden="true"></div>
 
 <!--
     <div id="id-zone" style="display: none;"></div>

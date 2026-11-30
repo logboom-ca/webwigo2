@@ -23,10 +23,11 @@ define([
   "app/code",
   "app/data",
   "app/conf",
-  "app/term"/*,
+  "app/term",
+  "app/inspector"/*,
   "app/help",
   "app/about"*/
-], function(ViewCtrl, ViewEMap, ViewGpsr, ViewEmul, ViewCode, ViewData, ViewConf, ViewTerm/*, ViewHelp, ViewAbout*/) {
+], function(ViewCtrl, ViewEMap, ViewGpsr, ViewEmul, ViewCode, ViewData, ViewConf, ViewTerm, ViewInspector/*, ViewHelp, ViewAbout*/) {
 
   var _this = {}
 
@@ -37,6 +38,7 @@ define([
   // called by fullpage plugin (= afterRender)
   //
   _this.init1 = function() {
+    new ViewInspector()
     new ViewGpsr()
     new ViewEMap()
     new ViewEmul()

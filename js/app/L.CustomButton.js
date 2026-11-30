@@ -19,14 +19,22 @@
 
   L.Control.CustomButton = L.Control.extend({
     options: {
-      position: "topleft"       ,
-      title   : ""              ,
-      icon    : "fa fa-circle-o",
-      callback: undefined
+      position   : "topleft"                    ,
+      title      : ""                           ,
+      activeTitle: ""                           ,
+      icon       : "fa fa-circle-o"             ,
+      className  : ""                           ,
+      activeClass: "leaflet-custombutton-active",
+      active     : false                        ,
+      callback   : undefined
     },
 
     onAdd: function(map) {
-      var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+      var containerClass = 'leaflet-bar leaflet-control';
+      if (this.options.className)
+        containerClass += ' ' + this.options.className;
+
+      var container = L.DomUtil.create('div', containerClass);
 
       this.link       = L.DomUtil.create('a', 'leaflet-bar-part', container);
       this.link.href  = '#';
@@ -36,7 +44,11 @@
 
       L.DomUtil.create('i', this.options.icon, this.link);
       L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.disableScrollPropagation(container);
       L.DomEvent.on(this.link, 'click', this._click, this);
+
+      this._active = false;
+      this.setActive(!!this.options.active);
 
       return container;
     },
@@ -46,12 +58,38 @@
         L.DomEvent.off(this.link, 'click', this._click, this);
     },
 
+    setActive: function(isActive) {
+      this._active = !!isActive;
+      if (!this.link)
+        return this;
+
+      var activeClass = this.options.activeClass || 'leaflet-custombutton-active';
+      if (this._active) {
+        L.DomUtil.addClass(this.link, activeClass);
+        this.link.setAttribute('aria-pressed', 'true');
+        if (this.options.activeTitle) {
+          this.link.title = this.options.activeTitle;
+          this.link.setAttribute('aria-label', this.options.activeTitle);
+        }
+      } else {
+        L.DomUtil.removeClass(this.link, activeClass);
+        this.link.setAttribute('aria-pressed', 'false');
+        this.link.title = this.options.title || '';
+        this.link.setAttribute('aria-label', this.options.title || '');
+      }
+      return this;
+    },
+
+    isActive: function() {
+      return !!this._active;
+    },
+
     _click: function(e) {
       L.DomEvent.stopPropagation(e);
       L.DomEvent.preventDefault (e);
 
       if (this.options.callback)
-        this.options.callback(e);
+        this.options.callback(e, this);
     }
   });
 
