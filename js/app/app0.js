@@ -110,7 +110,16 @@ define([
 
       $("#id-fullscreen-btn" ).show()
       $("#id-fullscreen-btn" ).click(function() {
-        screenfull.toggle()
+        try {
+          var res = screenfull.toggle()
+          if (res && typeof res.catch === "function") {
+            res.catch(function(err) {
+              console.warn("Fullscreen toggle failed:", (err && err.message) ? err.message : err)
+            })
+          }
+        } catch (err) {
+          console.warn("Fullscreen toggle failed:", (err && err.message) ? err.message : err)
+        }
       });
 
       document.addEventListener(screenfull.raw.fullscreenchange, function () {

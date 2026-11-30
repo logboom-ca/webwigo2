@@ -232,3 +232,59 @@ li > a {
     margin   : 0;
 }
 
+/* Responsive layout polish for narrow viewports */
+@media (max-width: 768px) {
+    #header,
+    #footer {
+        min-width : 0;
+        box-sizing: border-box;
+    }
+
+    #header {
+        display                   : flex;
+        align-items               : center;
+        justify-content           : space-between;
+        overflow-x                : auto;
+        overflow-y                : hidden;
+        -webkit-overflow-scrolling: touch;
+        white-space               : nowrap;
+        font-size                 : 18px;
+    }
+
+    #menu-left,
+    #menu-right {
+        float      : none;
+        flex       : 0 0 auto;
+        white-space: nowrap;
+    }
+
+    #menu-left li,
+    #menu-right li {
+        padding: 0 6px;
+    }
+
+    .tab-toaster,
+    #id-tab-gpsr-toaster,
+    #id-tab-load-toaster,
+    #id-tab-info-toaster {
+        left      : 2.5vw;
+        right     : 2.5vw;
+        width     : auto;
+        max-width : 95vw;
+        box-sizing: border-box;
+    }
+
+    .ui-dialog {
+        max-width : 95vw !important;
+        box-sizing: border-box;
+    }
+
+    #id-emul,
+    #id-term {
+        max-width : 95vw !important;
+        box-sizing: border-box;
+        overflow-x: auto;
+    }
+}
+
+

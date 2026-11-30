@@ -173,6 +173,40 @@ define([
       }
     }).addTo(map)
 
+    L.control.custombutton({
+      title   : "Move player to my current GPS location",
+      icon    : "fa fa-crosshairs fa-lg",
+      callback: function() {
+        if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+          console.warn("Geolocation is not supported by this browser.")
+          return
+        }
+        try {
+          navigator.geolocation.getCurrentPosition(
+            function(position) {
+              var latlng = {
+                lat: position.coords.latitude,
+                lng: position.coords.longitude
+              }
+              var clamped = mMAP.setPlayerLocation(latlng)
+              player.setLatLng(clamped)
+              map.setView(clamped, 16)
+            },
+            function(err) {
+              console.warn("Unable to retrieve current GPS location:", (err && err.message) ? err.message : err)
+            },
+            {
+              enableHighAccuracy: true,
+              timeout           : 10000,
+              maximumAge        : 30000
+            }
+          )
+        } catch (e) {
+          console.warn("Unable to retrieve current GPS location:", (e && e.message) ? e.message : e)
+        }
+      }
+    }).addTo(map)
+
     L.control.scale({
       position: "bottomleft",
       maxWidth: 200
