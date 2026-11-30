@@ -565,6 +565,14 @@ define([
     _this.listenTo(mWIG, "evt-wig-showscreen", function(idxScreen, idxObject) {
       ShowScreen(idxScreen, idxObject)
     })
+
+    _this.listenTo(mWIG, "evt-wig-playaudio", function(src) {
+      _this.PlayAudio(src)
+    })
+
+    _this.listenTo(mWIG, "evt-wig-stopsound", function() {
+      _this.StopAudio()
+    })
   }
 
   // extends module with Backbone Events

@@ -138,6 +138,42 @@ define([
     cb_onSuccess("")
   }
 
+  _this.getAudio = function(id, cb_onSuccess) {
+    var gwx = mRDR.getReader()
+    if (!gwx) {
+      cb_onSuccess("")
+      return
+    }
+    switch(gwx.getCartType()) {
+      case gwx.TYPE_GWZ:
+        var item = _medias[id]
+        if (item != null && item.resources) {
+          var files = item.resources
+          var fallback = null
+          for(var i = 0 ; i < files.length ; i++) {
+            var fn = files[i] && files[i].Filename
+            if (!fn)
+              continue
+            if (/\.(mp3|wav|ogg)$/i.test(fn)) {
+              gwx.getMediaData(fn, cb_onSuccess)
+              return
+            }
+            if (!fallback && gwx.isSound(fn))
+              fallback = fn
+          }
+          if (fallback) {
+            gwx.getMediaData(fallback, cb_onSuccess)
+            return
+          }
+        }
+        break
+      case gwx.TYPE_GWC:
+        gwx.getMediaData(id, cb_onSuccess)
+        return
+    }
+    cb_onSuccess("")
+  }
+
   _this.getMediaName = function(id) {
     if (_medias[id])
       return _medias[id].name
@@ -177,6 +213,17 @@ define([
 
   _this.ShowScreen = function(idxScreen, idxObject) {
     _this.trigger("evt-wig-showscreen", idxScreen, idxObject)
+  }
+
+  _this.PlayAudio = function(id) {
+    _this.getAudio(id, function(src) {
+      if (src)
+        _this.trigger("evt-wig-playaudio", src, id)
+    })
+  }
+
+  _this.StopSound = function() {
+    _this.trigger("evt-wig-stopsound")
   }
 
   //

@@ -319,6 +319,20 @@ function LUA2JS_TimerStart(obj)
   js.run("mWIG.TimerStart("..convert_args(args)..")")
 end
 
+function LUA2JS_PlayAudio(mediaObj)
+  local idx = mediaObj
+  if type(mediaObj) == "table" then
+    idx = mediaidx(mediaObj)
+  end
+  if idx and idx ~= false then
+    js.run("mWIG.PlayAudio("..convert_args({ idx })..")")
+  end
+end
+
+function LUA2JS_StopSound()
+  js.run("mWIG.StopSound()")
+end
+
 function LUA2JS_Exit()
   js.run("mLUA.Exit()")
 end
@@ -341,11 +355,13 @@ end
 -- Alert
 --
 WIGInternal.NotifyOS = function(cmd)
+  if cmd == "StopSound" then
+    LUA2JS_StopSound()
+    return
+  end
   --if cmd == "SaveClose" then
   --  return
   --elseif cmd == "DriveTo"   then
-  --  return
-  --elseif cmd == "StopSound" then
   --  return
   --elseif cmd == "Alert"     then
   --  return
@@ -433,7 +449,16 @@ WIGInternal.GetInput = function(obj)
 end
 
 WIGInternal.MediaEvent = function(event, mediaObj)
-  print("ERROR", "MediaEvent", event, mediaObj, "(not implemented)")
+  local ev = type(event) == "string" and string.lower(event) or ""
+  if ev == "play" or ev == "playaudio" or ev == "start" then
+    LUA2JS_PlayAudio(mediaObj)
+  elseif ev == "stop" or ev == "stopsound" then
+    LUA2JS_StopSound()
+  elseif type(event) == "table" and mediaObj == nil then
+    LUA2JS_PlayAudio(event)
+  else
+    print("ERROR", "MediaEvent", event, mediaObj, "(not implemented)")
+  end
 end
 
 WIGInternal.ShowStatusText = function(text)

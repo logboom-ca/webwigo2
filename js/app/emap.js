@@ -96,8 +96,9 @@ define([
 
   function _mapCreate(div, loc, zoom) {
     map = L.map(div, {
-      minZoom    : 3,
-      maxZoom    : 18,
+      minZoom     : 3,
+      maxZoom     : 18,
+      preferCanvas: true
     })
     map.setView(loc, typeof zoom === "number" ? zoom : DEFAULT_MAP_VIEW.zoom)
     map.setMaxBounds([[-85, -190], [+85, +190]])
@@ -105,37 +106,44 @@ define([
     // layers setup (HTTPS-native, no API keys required)
     var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19
+      maxZoom: 18
+    })
+
+    var openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+      maxNativeZoom: 17,
+      maxZoom: 18
     })
 
     var esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
       attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
-      maxZoom: 19
+      maxZoom: 18
     })
 
     var esriHybrid = L.layerGroup([
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
-        maxZoom: 19,
+        maxZoom: 18,
         zIndex: 1
       }),
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
         attribution: 'Labels &copy; Esri',
-        maxZoom: 19,
+        maxZoom: 18,
         zIndex: 2
       })
     ])
 
-    var openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
-      maxZoom: 17
+    var esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), Esri (Thailand), TomTom',
+      maxZoom: 18
     })
 
     var layers = {
       "&nbsp;OpenStreetMap" : osm,
+      "&nbsp;OpenTopoMap"   : openTopo,
       "&nbsp;Esri Satellite": esriSat,
       "&nbsp;Esri Hybrid"   : esriHybrid,
-      "&nbsp;OpenTopoMap"   : openTopo
+      "&nbsp;Esri Street"   : esriStreet
     }
 
     // select default layer
@@ -265,6 +273,8 @@ define([
 
       // mMAP.Reset() event
       this.listenTo(mMAP, "evt-map-reset", function() {
+        if (!map)
+          return
         for(var i = 0 ; i < zones.length ; i++) {
           var zone = zones[i]
           if (zone && map.hasLayer(zone))
@@ -275,9 +285,11 @@ define([
 
       // mMAP.RefreshZone(zone) event (insert a zone)
       this.listenTo(mMAP, "evt-map-insert-zone", function(zone) {
+        if (!map || !zone || zone.idx === undefined || zone.idx === null)
+          return
         var id = zone.idx
 
-        if (zones[id] == null)
+        if (!zones[id])
           zones[id] = L.polygon([], { weight: 3 })
 
         if (zone.visible)
@@ -285,18 +297,21 @@ define([
         else
           zones[id].setStyle({ color: "red" })
 
-        zones[id].setLatLngs(zone.points)
-        zones[id].bindPopup (zone.name+" ("+(zone.visible ? "visible" : "not visible")+")")
+        zones[id].setLatLngs(Array.isArray(zone.points) ? zone.points : [])
+        zones[id].bindPopup ((zone.name || "")+" ("+(zone.visible ? "visible" : "not visible")+")")
 
-        if (! map.hasLayer(zones[id]))
+        if (zones[id] && !map.hasLayer(zones[id]))
           zones[id].addTo(map)
-        zones[id].redraw()
+        if (zones[id] && map.hasLayer(zones[id]))
+          zones[id].redraw()
       })
 
       // mMAP.RefreshZone(zone) event (remove a zone)
       this.listenTo(mMAP, "evt-map-remove-zone", function(zone) {
+        if (!map || !zone || zone.idx === undefined || zone.idx === null)
+          return
         var id = zone.idx
-        if (map.hasLayer(zones[id]))
+        if (zones[id] && map.hasLayer(zones[id]))
           map.removeLayer(zones[id])
       })
     },

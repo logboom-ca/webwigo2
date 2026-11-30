@@ -177,6 +177,21 @@
         }
       })();
     </script>
+    <script>
+      if (
+        "serviceWorker" in navigator &&
+        (window.location.protocol === "https:" || window.location.protocol === "http:")
+      ) {
+        window.addEventListener("load", function() {
+          navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function(reg) {
+            if (reg && typeof reg.update === "function")
+              reg.update().catch(function() {});
+          }).catch(function(err) {
+            console.warn("Service worker registration skipped:", (err && err.message) ? err.message : err);
+          });
+        });
+      }
+    </script>
 
   </body>
 </html>

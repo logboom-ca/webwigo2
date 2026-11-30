@@ -31,11 +31,19 @@
       this.link       = L.DomUtil.create('a', 'leaflet-bar-part', container);
       this.link.href  = '#';
       this.link.title = this.options.title;
+      this.link.setAttribute('role', 'button');
+      this.link.setAttribute('aria-label', this.options.title || '');
 
       L.DomUtil.create('i', this.options.icon, this.link);
+      L.DomEvent.disableClickPropagation(container);
       L.DomEvent.on(this.link, 'click', this._click, this);
 
       return container;
+    },
+
+    onRemove: function() {
+      if (this.link)
+        L.DomEvent.off(this.link, 'click', this._click, this);
     },
 
     _click: function(e) {
@@ -47,8 +55,8 @@
     }
   });
 
-  L.control.custombutton = function(id, options) {
-    return new L.Control.CustomButton(id, options);
+  L.control.custombutton = function(options) {
+    return new L.Control.CustomButton(options);
   };
 
 })();
