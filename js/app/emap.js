@@ -52,30 +52,30 @@ define([
     map.setView(loc, 16)
     map.setMaxBounds([[-85, -190], [+85, +190]])
 
-    // layers setup
-    var osmll = L.tileLayer('http://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: 'Map data &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors, <a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>, Imagery © <a href="http://www.openstreetmap.org/">OpenStreetMap</a>'
+    // layers setup (HTTPS-native, no API keys required)
+    var osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: 'Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
     })
 
-    var broad = new L.BingLayer("Ahu63wITytGR4Yr2oT0_Ow60Ulern6C8LWf_50dpDVE8Fk3E6VSWge1jSF_px2V1", {
-      type: 'Road'
-    });
-    var bhybr = new L.BingLayer("Ahu63wITytGR4Yr2oT0_Ow60Ulern6C8LWf_50dpDVE8Fk3E6VSWge1jSF_px2V1", {
-      type: 'AerialWithLabels'
-    });
-    var bsate = new L.BingLayer("Ahu63wITytGR4Yr2oT0_Ow60Ulern6C8LWf_50dpDVE8Fk3E6VSWge1jSF_px2V1", {
-      type: 'Aerial'
-    });
+    var esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+      maxZoom: 19
+    })
 
-    layers = {
-      "&nbsp;Bing Road"     : broad,
-      "&nbsp;Bing Hybrid"   : bhybr,
-      "&nbsp;Bing Satellite": bsate,
-      "&nbsp;OSM Legacy"    : osmll
+    var openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+      maxZoom: 17
+    })
+
+    var layers = {
+      "&nbsp;OpenStreetMap" : osm,
+      "&nbsp;Esri Satellite": esriSat,
+      "&nbsp;OpenTopoMap"   : openTopo
     }
 
     // select default layer
-    map.addLayer(broad)
+    map.addLayer(osm)
 
     // map controls
     L.control.layers(layers, {}, {
