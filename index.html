@@ -1,0 +1,201 @@
+<!--
+    Copyright (C) 2019 Nicolas Bertin
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" manifest="manifest.cache">
+
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <title>webwigo</title>
+    <meta name="author" content="Nicolas Bertin"/>
+    <meta name="description" content="webwigo - the online Wherigo&copy; emulator"/>
+    <meta name="keywords" content="geocaching,geocache,groundspeak,game,gps,wherigo,cartridge,emulator,player,development,web, online"/>
+
+    <link rel="stylesheet" type="text/css" href="import.css"/>
+
+    <!-- project libraries used by (nearly) all modules -->
+    <script src="lib/jquery-1.11.2.min.js"></script>
+    <script src="lib/underscore-min.js"></script>
+    <script src="lib/backbone-min.js"></script>
+    <script src="lib/js/bootstrap.min.js"></script>
+    <script src="lib/jasny-bootstrap.min.js"></script>
+    <script src="lib/jquery-ui.min.js"></script>
+    <script src="lib/jquery.dialogextend.min.js"></script>
+    <script src="lib/jquery.slimscroll.min.js"></script>
+    <script src="lib/jquery.fullPage.min.js"></script>
+
+    <script>
+
+/*
+      // new version handling = reload application
+      function onUpdateReady() {
+        console.log("new version found: reloading")
+        window.location.reload(true)
+      }
+
+      // check if a new version is available or not
+      window.applicationCache.addEventListener('updateready', onUpdateReady);
+      if (window.applicationCache.status === window.applicationCache.UPDATEREADY) {
+        onUpdateReady()
+      }
+*/
+
+      $(document).ready(function() {
+        $("#id-fullpage").fullpage({
+          sectionsColor       :
+            ["whitesmoke", "whitesmoke", "whitesmoke", "whitesmoke", "whitesmoke", "whitesmoke"],
+          anchors             :
+            ["map"       , "code"      , "data"      , "conf"      , "help"      , "about"     ],
+          menu                : "#menu-left",
+          paddingTop          : "48px",
+          scrollingSpeed      : 500,
+          autoScrolling       : true,
+          scrollOverflow      : true,
+          normalScrollElements: "#header, .section, .ui-dialog-titlebar, #id-emul, #id-term",
+          afterRender: function() {
+            require(["app/app1"], function(app) {
+              app.init1()
+            })
+          },
+          onLeave: function(srcidx, dstidx, direction) {
+            require(["app/app0"], function(app) {
+              app.onSectionLeave(srcidx, dstidx, direction)
+            })
+          },
+          afterLoad: function(anchor, index) {
+            require(["app/app0"], function(app) {
+              app.onSectionLoaded(anchor, index)
+            })
+          },
+          afterResize: function() {
+            require(["app/app0"], function(app) {
+              app.onWindowResize()
+            })
+          }
+        })
+      })
+    </script>
+  </head>
+
+  <body>
+    <div id="header">
+      <ul id="menu-left" class="menu">
+        <li data-menuanchor="map">
+          <a href="#map"><i class="fa fa-map-o" title="Map"></i></a>
+        </li>
+        <li>
+          <a id="id-tab-btn-playstop" class="disabled"><i class="fa fa-play" title="Play/Stop"></i></a>
+        </li>
+        <li>|</li>
+        <li>
+          <a id="id-tab-btn-load"><i class="fa fa-folder-open-o" title="Load"></i></a>
+        </li>
+        <li>
+          <a id="id-tab-btn-reload" class="disabled"><i class="fa fa-refresh" title="Reload"></i></a>
+        </li>
+        <li>
+          <a id="id-tab-btn-info" class="disabled"><i class="fa fa-info" title="Cartridge information"></i></a>
+        </li>
+        <li>|</li>
+        <li data-menuanchor="code">
+          <a id="id-tab-btn-code" href="#code" class="disabled"><i class="fa fa-code"></i></a>
+        </li>
+        <li data-menuanchor="data">
+          <a id="id-tab-btn-data" href="#data" class="disabled"><i class="fa fa-image"></i></a>
+        </li>
+        <li>|</li>
+        <li data-menuanchor="conf">
+          <a id="id-tab-btn-conf" href="#conf" class="disabled"><i class="fa fa-cogs"></i></a>
+        </li>
+<!-- [20190128/nbertin] removed
+        <li>|</li>
+        <li data-menuanchor="help">
+          <a href="#help">help</a>
+        </li>
+        <li data-menuanchor="about">
+          <a href="#about">about</a>
+        </li>
+-->
+      </ul>
+      <ul id="menu-right" class="menu">
+        <li>
+          <a href="mailto:contact@webwigo.net" title="email"><i class="fa fa-envelope"></i></a>
+        </li>
+        <li>
+          <a href="http://groups.google.com/d/forum/webwigo-the-online-wherigo-emulator" title="group"><i class="fa fa-group"></i></a>
+        </li>
+<!-- [20190128/nbertin] removed
+        <li>
+          <a href="http://twitter.com/__webwigo__" title="twitter"><i class="fa fa-twitter"></i></a>
+        </li>
+        <li>
+          <a href="https://github.com/nbertin/webwigo" title="github"><i class="fa fa-github"></i></a>
+        </li>
+-->
+        <li id="id-menu1-separator" style="display: none;">|</li>
+        <li id="id-fullscreen-btn" style="display: none;">
+          <a><i id="id-fullscreen-ico" class="fa fa-expand" title="fullscreen"></i></a>
+        </li>
+      </ul>
+
+      <div id="id-tab-gpsr-toaster" class="tab-toaster"></div>
+      <div id="id-tab-info-toaster" class="tab-toaster"></div>
+      <div id="id-tab-load-toaster" class="tab-toaster"></div>
+
+    </div>
+
+    <div id="id-main">
+      <div id="id-fullpage">
+        <div class="section" id="section-emap">
+          <div class="map-page container" id="id-emap"></div>
+        </div>
+        <div class="section" id="section-code">
+          <div class="std-page container" id="id-code"></div>
+        </div>
+        <div class="section" id="section-data">
+          <div class="std-page container" id="id-data"></div>
+        </div>
+        <div class="section" id="section-conf">
+          <div class="std-page container" id="id-conf"></div>
+        </div>
+<!-- [20190128/nbertin] removed
+        <div class="section" id="section-help">
+          <div class="std-page container" id="id-help">
+            <h1>Help</h1>
+          </div>
+        </div>
+        <div class="section" id="section-about">
+          <div class="std-page container" id="id-about">
+            <h1>About</h1>
+          </div>
+        </div>
+-->
+      </div>
+    </div>
+
+    <div id="id-emul"></div>
+    <div id="id-term"></div>
+
+<!--
+    <div id="id-zone" style="display: none;"></div>
+    <div id="id-vars" style="display: none;"></div>
+-->
+
+    <script data-main="js/boot" src="lib/require.js"></script>
+
+  </body>
+</html>

@@ -1,0 +1,179 @@
+/*
+    Copyright (C) 2019 Nicolas Bertin
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+@CHARSET "ISO-8859-1";
+
+/* Disable bootstrap style */
+* {
+    -webkit-box-sizing: content-box;
+            box-sizing: content-box;
+}
+
+/* Custom CSS */
+.leaflet-control-layers-toggle {
+    background-size: 20px 20px;
+    width          : 26px;
+    height         : 26px;
+}
+
+body {
+    color: #444;
+}
+
+/* Header and footer */
+#header, #footer {
+    min-width : 1024px;
+    position  : fixed;
+    display   : block;
+    width     : 100%;
+    background: #4a94db;
+    z-index   : 9;
+}
+
+#header {
+    top           : 0px;
+    font-size     : 20px;
+    vertical-align: middle;
+    height        : 48px;
+    line-height   : 48px;
+}
+
+#footer {
+    bottom        : 0px;
+    font-size     : 12px;
+    text-align    : center;
+    vertical-align: middle;
+    height        : 20px;
+    line-height   : 20px;
+}
+
+/* Left (emulator) and right (social/fullscreen) menus */
+#menu-left {
+    float     : left;
+    padding   : 0 0 0 8px;
+    margin    : 0;
+    z-index   : 70;
+    text-align: left;
+}
+
+#menu-left li {
+    padding: 0 8px 0 8px;
+}
+
+#menu-right {
+    float     : right;
+    padding   : 0 8px 0 0;
+    margin    : 0;
+    z-index   : 70;
+    text-align: right;
+}
+
+#menu-right li {
+    padding: 0 8px 0 8px;
+}
+
+li > a {
+    color: #444;
+}
+
+.menu li {
+    display: inline-block;
+}
+
+.disabled {
+   pointer-events: none;
+   cursor        : default;
+   color         : #3083ca;
+}
+
+.menu li a {
+    text-decoration: none;
+}
+
+.menu li a:hover {
+    color: #ffffff;
+}
+
+
+/* Toasters */
+.tab-toaster {
+    position             : fixed;
+    top                  : 48px;
+    left                 : 138px;
+    color                : #444;
+    font-size            : 14px;
+    line-height          : initial;
+    background-color     : #4a94db;
+    -webkit-border-radius: 0 0 16px 16px;
+    border-radius        : 0 0 16px 16px;
+    display              : none;
+}
+
+#id-tab-gpsr-toaster {
+    width                : 320px;
+    padding              : 8px 16px 8px 16px;
+    z-index              : 5000;
+    font-size            : 16px;
+}
+
+#id-tab-load-toaster {
+    width                : 512px;
+    padding              : 16px 16px 0 16px;
+    z-index              : 5000;
+}
+
+#id-tab-info-toaster {
+    width                : 512px;
+    padding              : 16px 16px 16px 16px;
+    z-index              : 5000;
+}
+
+.info-label {
+    display  : table-cell;
+    width    : 96px;
+    font-size: 14px;
+}
+
+.info-value {
+    display  : table-cell;
+    font-size: 14px;
+}
+
+/* Dialogs */
+.vdlg-margin-top {
+    margin-top: 48px;
+}
+
+/* Slides */
+.section {
+    text-align: center;
+}
+
+.map-page {
+    text-align: left;
+    width     : 100%;
+    height    : 100%;
+}
+
+.std-page {
+}
+
+.std-page h1 {
+    margin    : 0 auto;
+    font-size : 4em;
+    text-align: center;
+}
