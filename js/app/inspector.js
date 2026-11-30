@@ -39,6 +39,9 @@ define([
   }
   var _inConsoleHook  = false
   var _copyResetTimer = null
+  var _savedPosition  = null
+  var HEADER_CLEARANCE = 48
+  var FOOTER_CLEARANCE = 20
 
   function _pad2(n) {
     return n < 10 ? "0" + n : String(n)
@@ -319,6 +322,7 @@ define([
 
     initialize: function() {
       this._buildDOM()
+      this._initFloatingDialog()
       this._bindHeaderToggle()
       this._installConsoleCapture()
       this._bindRuntimeEvents()
@@ -332,9 +336,10 @@ define([
       while (root.firstChild)
         root.removeChild(root.firstChild)
 
-      // Top bar
+      // Top bar (drag handle)
       var header = document.createElement("div")
       header.className = "inspector-header"
+      this._headerEl = header
 
       var titleWrap = document.createElement("div")
       titleWrap.className = "inspector-title"
@@ -498,6 +503,167 @@ define([
       })
     },
 
+    _getViewportSize: function() {
+      var vw = (typeof window !== "undefined" && window.innerWidth) ||
+        (document.documentElement && document.documentElement.clientWidth) || 1024
+      var vh = (typeof window !== "undefined" && window.innerHeight) ||
+        (document.documentElement && document.documentElement.clientHeight) || 768
+      return { width: vw, height: vh }
+    },
+
+    _clampPosition: function(left, top) {
+      var vp = this._getViewportSize()
+      var elW = (this.el && this.el.offsetWidth) ? this.el.offsetWidth : Math.min(420, Math.floor(vp.width * 0.95))
+      var headerH = (this._headerEl && this._headerEl.offsetHeight) ? this._headerEl.offsetHeight : 38
+      var pad = 8
+
+      var minLeft = pad
+      var maxLeft = Math.max(minLeft, vp.width - elW - pad)
+      var minTop  = HEADER_CLEARANCE
+      var maxTop  = Math.max(minTop, vp.height - FOOTER_CLEARANCE - headerH)
+
+      return {
+        left: Math.round(Math.min(Math.max(left, minLeft), maxLeft)),
+        top : Math.round(Math.min(Math.max(top,  minTop ), maxTop ))
+      }
+    },
+
+    _applyFloatingSize: function() {
+      var vp = this._getViewportSize()
+      var maxW = Math.max(260, Math.floor(vp.width * 0.95))
+      var maxH = Math.max(240, vp.height - HEADER_CLEARANCE - FOOTER_CLEARANCE - 24)
+      var width  = Math.min(420, maxW)
+      var height = Math.min(540, maxH)
+
+      this.$el.css({
+        width : width + "px",
+        height: height + "px",
+        right : "auto",
+        bottom: "auto"
+      })
+      return { width: width, height: height }
+    },
+
+    _computeInitialPosition: function(size) {
+      var vp = this._getViewportSize()
+      var elW = (size && size.width) || (this.el && this.el.offsetWidth) || 420
+      var left = vp.width - elW - 16
+      var top  = HEADER_CLEARANCE + 48
+
+      // Avoid covering the Emulator dialog if it is open on the right edge
+      try {
+        var $emulDlg = $("#id-emul").closest(".ui-dialog:visible")
+        if ($emulDlg && $emulDlg.length && $emulDlg[0] && typeof $emulDlg[0].getBoundingClientRect === "function") {
+          var rect = $emulDlg[0].getBoundingClientRect()
+          var overlapsHoriz = left < rect.right && (left + elW) > rect.left
+          var overlapsVert  = top < rect.bottom && (top + 200) > rect.top
+          if (overlapsHoriz && overlapsVert) {
+            if (rect.left - elW - 12 >= 56) {
+              left = rect.left - elW - 12
+            } else {
+              left = Math.max(56, rect.left - 32)
+              top  = Math.min(vp.height - 260, rect.top + 36)
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore DOM measurement errors in headless/stub environments
+      }
+
+      return this._clampPosition(left, top)
+    },
+
+    _setFloatingPosition: function(pos) {
+      if (!pos)
+        return
+      var clamped = this._clampPosition(pos.left, pos.top)
+      _savedPosition = clamped
+      this.$el.css({
+        left  : clamped.left + "px",
+        top   : clamped.top + "px",
+        right : "auto",
+        bottom: "auto"
+      })
+    },
+
+    _bringToFront: function() {
+      if (!this.$el)
+        return
+      var maxZ = 1100
+      try {
+        var $siblings = this.$el.siblings(".ui-front:visible")
+        if ($siblings && typeof $siblings.each === "function") {
+          $siblings.each(function() {
+            var z = parseInt($(this).css("z-index"), 10)
+            if (isFinite(z) && z > maxZ)
+              maxZ = z
+          })
+        }
+        var currentZ = parseInt(this.$el.css("z-index"), 10)
+        if (!isFinite(currentZ) || currentZ <= maxZ)
+          this.$el.css("z-index", maxZ + 1)
+      } catch (e) {
+        this.$el.css("z-index", maxZ + 1)
+      }
+    },
+
+    _initFloatingDialog: function() {
+      var self = this
+      if (!this.$el)
+        return
+
+      this.$el.addClass("ui-front")
+
+      // Clicking or touching anywhere on Inspector brings it above Emulator / Lua console
+      this.$el.on("mousedown.webwigoInspector touchstart.webwigoInspector", function() {
+        self._bringToFront()
+      })
+
+      // Reuse jQuery UI draggable (same drag engine used by the Emulator dialog)
+      if (typeof this.$el.draggable === "function") {
+        this.$el.draggable({
+          handle: ".inspector-header",
+          cancel: "button, a, input, select, textarea, .inspector-btn, .inspector-close",
+          scroll: false,
+          start : function() {
+            self._bringToFront()
+            self.$el.addClass("is-dragging").css({
+              right : "auto",
+              bottom: "auto"
+            })
+          },
+          drag  : function(event, ui) {
+            if (!ui || !ui.position)
+              return
+            var clamped = self._clampPosition(ui.position.left, ui.position.top)
+            ui.position.left = clamped.left
+            ui.position.top  = clamped.top
+          },
+          stop  : function(event, ui) {
+            self.$el.removeClass("is-dragging")
+            if (ui && ui.position) {
+              self._setFloatingPosition(ui.position)
+            }
+          }
+        })
+      }
+
+      // Keep floating dialog clamped within viewport on resize
+      var handleResize = _.throttle(function() {
+        if (!_isOpen)
+          return
+        self._applyFloatingSize()
+        if (_savedPosition) {
+          self._setFloatingPosition(_savedPosition)
+        } else {
+          self._setFloatingPosition(self._computeInitialPosition())
+        }
+      }, 100)
+
+      $(window).on("resize.webwigoInspector", handleResize)
+      this.listenTo(App, "evt-app-on-window-resize", handleResize)
+    },
+
     _bindHeaderToggle: function() {
       var self = this
       $("#id-tab-btn-inspector").on("click", function(e) {
@@ -517,9 +683,16 @@ define([
       if (_isOpen) {
         this.$el.addClass("is-open").attr("aria-hidden", "false")
         $btn.addClass("inspector-nav-active").attr("aria-expanded", "true")
+        var size = this._applyFloatingSize()
+        if (_savedPosition) {
+          this._setFloatingPosition(_savedPosition)
+        } else {
+          this._setFloatingPosition(this._computeInitialPosition(size))
+        }
+        this._bringToFront()
         this._renderAll()
       } else {
-        this.$el.removeClass("is-open").attr("aria-hidden", "true")
+        this.$el.removeClass("is-open is-dragging").attr("aria-hidden", "true")
         $btn.removeClass("inspector-nav-active").attr("aria-expanded", "false")
       }
     },

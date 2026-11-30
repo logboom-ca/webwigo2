@@ -558,6 +558,11 @@ li > a {
     color: #ffffff;
 }
 
+/* Shared z-index base for floating dialogs (Emulator, Lua console, Inspector) above Leaflet controls */
+.ui-front {
+    z-index: 1100;
+}
+
 .webwigo-inspector-drawer,
 .webwigo-inspector-drawer * {
     -webkit-box-sizing: border-box;
@@ -567,15 +572,17 @@ li > a {
 .webwigo-inspector-drawer {
     display       : none;
     position      : fixed;
-    top           : 56px;
-    right         : 12px;
-    bottom        : 28px;
+    top           : 96px;
+    left          : 12px;
+    right         : auto;
+    bottom        : auto;
     width         : 420px;
+    height        : 540px;
     max-width     : 95vw;
-    z-index       : 6000;
+    max-height    : calc(100vh - 80px);
     background    : #ffffff;
     color         : #2b303a;
-    border        : 1px solid rgba(0, 0, 0, 0.22);
+    border        : 1px solid rgba(0, 0, 0, 0.24);
     border-radius : 6px;
     box-shadow    : 0 8px 28px rgba(0, 0, 0, 0.28);
     font-family   : "Helvetica Neue", Arial, Helvetica, sans-serif;
@@ -590,14 +597,30 @@ li > a {
 }
 
 .inspector-header {
-    display        : flex;
-    align-items    : center;
-    justify-content: space-between;
-    gap            : 8px;
-    padding        : 8px 10px;
-    background     : #2f5f91;
-    color          : #ffffff;
-    flex           : 0 0 auto;
+    display            : flex;
+    align-items        : center;
+    justify-content    : space-between;
+    gap                : 8px;
+    padding            : 8px 10px;
+    background         : #2f5f91;
+    color              : #ffffff;
+    flex               : 0 0 auto;
+    cursor             : move;
+    cursor             : grab;
+    -webkit-user-select: none;
+       -moz-user-select: none;
+        -ms-user-select: none;
+            user-select: none;
+}
+
+.webwigo-inspector-drawer.is-dragging .inspector-header,
+.webwigo-inspector-drawer.ui-draggable-dragging .inspector-header {
+    cursor: grabbing;
+}
+
+.inspector-header button,
+.inspector-header a {
+    cursor: pointer;
 }
 
 .inspector-title {
@@ -971,12 +994,8 @@ li > a {
     }
 
     .webwigo-inspector-drawer {
-        left     : 2.5vw;
-        right    : 2.5vw;
-        width    : auto;
-        max-width: 95vw;
-        top      : 54px;
-        bottom   : 24px;
+        max-width : 95vw;
+        max-height: calc(100vh - 76px);
     }
 
     .tab-toaster,
