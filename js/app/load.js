@@ -29,6 +29,22 @@ define([
     return (typeof _handle == "string")
   }
 
+  function _hasFiles(event) {
+    var oe = event.originalEvent || event
+    var dt = oe && oe.dataTransfer
+    if (!dt || !dt.types)
+      return false
+    if (typeof dt.types.indexOf === "function")
+      return dt.types.indexOf("Files") !== -1
+    if (typeof dt.types.contains === "function")
+      return dt.types.contains("Files")
+    for (var i = 0 ; i < dt.types.length ; i++) {
+      if (dt.types[i] === "Files")
+        return true
+    }
+    return false
+  }
+
   var ViewLoad = Backbone.View.extend({
     el        : $("#id-tab-load-toaster"),
     template  : _.template(T),
@@ -38,6 +54,7 @@ define([
       $("#id-load-loc-inp").on("change", function() {
         that._load()
       })
+      this._initDragAndDrop()
 
       // fullpage plugin event: section leave
       this.listenTo(App, "evt-app-on-section-leave", function(srcidx, dstidx, direction) {
@@ -138,18 +155,110 @@ define([
             //  $("#id-load-loc"    ).show()
             }
             _handle = undefined
-            $("#id-load-err-msg").html(msg)
+            if (!that.$el.is(":visible"))
+              that.show(false)
+            $("#id-load-err-msg").text(msg)
             $("#id-load-err"    ).show()
           }
         )
       }
     },
-    _load: function() {
+    _isSupportedFile: function(file) {
+      return !!(file && file.name && /\.(gwc|gwz|lua)$/i.test(file.name))
+    },
+    _loadFile: function(file) {
+      if (!file)
+        return
       $("#id-load-err").hide()
-      var inputfile = $("#id-load-loc-inp")
-      _handle = inputfile[0].files[0]
-      inputfile.replaceWith(inputfile = inputfile.clone(true))
+      if (!this._isSupportedFile(file)) {
+        _handle = undefined
+        if (!this.$el.is(":visible"))
+          this.show(false)
+        $("#id-load-loc-nam").text(file.name || "")
+        $("#id-load-err-msg").text(
+          'Unsupported file "' + (file.name || "unknown") + '". Please select or drop a .gwc, .gwz, or .lua cartridge file.'
+        )
+        $("#id-load-err").show()
+        return
+      }
+      _handle = file
+      $("#id-load-loc-nam").text(file.name)
       this._read()
+    },
+    _load: function() {
+      var inputfile = $("#id-load-loc-inp")
+      var file = inputfile[0].files[0]
+      inputfile.replaceWith(inputfile = inputfile.clone(true))
+      this._loadFile(file)
+    },
+    _initDragAndDrop: function() {
+      var that = this
+      var dragDepth = 0
+
+      if ($("#id-drop-overlay").length === 0) {
+        $("body").append(
+          '<div id="id-drop-overlay" aria-hidden="true">' +
+            '<div class="drop-overlay-card">' +
+              '<i class="fa fa-cloud-upload drop-overlay-icon"></i>' +
+              '<p class="drop-overlay-title">Drop Wherigo cartridge to load</p>' +
+              '<p class="drop-overlay-hint">Supports .gwc, .gwz, and .lua files</p>' +
+            '</div>' +
+          '</div>'
+        )
+      }
+
+      var $overlay = $("#id-drop-overlay")
+      var showOverlay = function() {
+        $overlay.addClass("is-visible")
+      }
+      var hideOverlay = function() {
+        dragDepth = 0
+        $overlay.removeClass("is-visible")
+      }
+
+      $(window).on("dragenter.webwigoDnd", function(e) {
+        if (!_hasFiles(e))
+          return
+        e.preventDefault()
+        dragDepth++
+        showOverlay()
+      })
+
+      $(window).on("dragover.webwigoDnd", function(e) {
+        if (!_hasFiles(e))
+          return
+        e.preventDefault()
+        var oe = e.originalEvent || e
+        if (oe.dataTransfer)
+          oe.dataTransfer.dropEffect = "copy"
+        showOverlay()
+      })
+
+      $(window).on("dragleave.webwigoDnd", function(e) {
+        if (dragDepth <= 0)
+          return
+        dragDepth = Math.max(0, dragDepth - 1)
+        var oe = e.originalEvent || e
+        if (dragDepth === 0 || (oe.clientX <= 0 && oe.clientY <= 0))
+          hideOverlay()
+      })
+
+      $(window).on("drop.webwigoDnd", function(e) {
+        var oe = e.originalEvent || e
+        var hasFiles = _hasFiles(e)
+        hideOverlay()
+        if (!hasFiles)
+          return
+        e.preventDefault()
+        e.stopPropagation()
+        var files = oe.dataTransfer && oe.dataTransfer.files
+        if (files && files.length > 0)
+          that._loadFile(files[0])
+      })
+
+      $(window).on("dragend.webwigoDnd blur.webwigoDnd", function() {
+        hideOverlay()
+      })
     }
   });
 

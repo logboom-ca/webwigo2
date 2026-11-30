@@ -24,6 +24,7 @@ define([
 ], function(mLUA, mWIG, mGPS, mSCR, mTPL) {
 
   var _this = {}
+  var _currentAudio = null
 
   //
   // utility routine to replace <br> by spaces in a string (for ellipsis)
@@ -485,7 +486,42 @@ define([
     mLUA.Call("JS2LUA_ExecuteCommand", objidx, cmdidx, tgtidx)
   }
 
+  _this.StopAudio = function() {
+    if (_currentAudio) {
+      try {
+        _currentAudio.pause()
+        _currentAudio.currentTime = 0
+      } catch (e) {
+        // Ignore media reset errors
+      }
+      _currentAudio = null
+    }
+  }
+
+  _this.PlayAudio = function(src) {
+    _this.StopAudio()
+    if (!src || typeof Audio === "undefined")
+      return
+    try {
+      var audio = new Audio(src)
+      _currentAudio = audio
+      var playPromise = audio.play()
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(function(err) {
+          if (err && err.name === "NotAllowedError") {
+            console.warn("Wherigo audio playback blocked by browser autoplay policy.")
+          } else if (err && err.name !== "AbortError") {
+            console.warn("Wherigo audio playback error:", err.message || err)
+          }
+        })
+      }
+    } catch (e) {
+      console.warn("Wherigo audio playback error:", e.message || e)
+    }
+  }
+
   _this.Reset = function() {
+    _this.StopAudio()
     for(var i = LOCATIONSCREEN ; i <= TASKSCREEN ; i++)
       _screens[i].items = []
     mSCR.Clear()

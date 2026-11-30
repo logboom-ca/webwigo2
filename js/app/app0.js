@@ -33,10 +33,76 @@ define([
 
   var _this = {}
 
+  var _audioUnlocked = false
+  var _audioContext  = null
+
+  function _initAudioAutoplaySupport() {
+    // Gracefully handle autoplay policy rejections on any HTMLMediaElement.play() call
+    if (
+      typeof window !== "undefined" &&
+      window.HTMLMediaElement &&
+      window.HTMLMediaElement.prototype &&
+      typeof window.HTMLMediaElement.prototype.play === "function" &&
+      !window.HTMLMediaElement.prototype.__webwigoSafePlay
+    ) {
+      var origPlay = window.HTMLMediaElement.prototype.play
+      window.HTMLMediaElement.prototype.play = function() {
+        var result = origPlay.apply(this, arguments)
+        if (result && typeof result.then === "function") {
+          result.then(null, function(err) {
+            if (err && err.name === "NotAllowedError") {
+              console.warn("Audio playback blocked by browser autoplay policy until user interaction.")
+            } else if (err && err.name !== "AbortError") {
+              console.warn("Audio playback failed:", err.message || err)
+            }
+          })
+        }
+        return result
+      }
+      window.HTMLMediaElement.prototype.__webwigoSafePlay = true
+    }
+
+    // Unlock Web Audio on first user interaction (avoid eager AudioContext creation on load)
+    var events = ["pointerdown", "click", "touchstart", "keydown"]
+    var unlock = function() {
+      if (_audioUnlocked)
+        return
+      _audioUnlocked = true
+
+      try {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext
+        if (AudioCtx) {
+          if (!_audioContext)
+            _audioContext = new AudioCtx()
+          if (_audioContext.state === "suspended" && typeof _audioContext.resume === "function") {
+            var res = _audioContext.resume()
+            if (res && typeof res.catch === "function") {
+              res.catch(function() {})
+            }
+          }
+        }
+      } catch (e) {
+        // Ignore browsers without AudioContext support
+      }
+
+      for (var i = 0 ; i < events.length ; i++)
+        document.removeEventListener(events[i], unlock, true)
+    }
+
+    for (var i = 0 ; i < events.length ; i++)
+      document.addEventListener(events[i], unlock, true)
+  }
+
+  _this.isAudioUnlocked = function() {
+    return _audioUnlocked
+  }
+
   //
   // boot 1st stage (before fullpage rendering)
   //
   _this.init0 = function() {
+    _initAudioAutoplaySupport()
+
     // fullscreen management (screenfull)
     if (screenfull.enabled) {
       $("#id-menu1-separator").show()

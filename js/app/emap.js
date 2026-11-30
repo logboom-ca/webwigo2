@@ -16,17 +16,67 @@
 */
 
 define([
-  "leafletbing",
+  "leaflet",
   "awesomemarkers",
   "custombutton",
   "lib/m_map",
   "app/app0"
-], function(leafletbing, AwesomeMarkers, custombutton, mMAP, App) {
+], function(leaflet, AwesomeMarkers, custombutton, mMAP, App) {
+
+  var MAP_VIEW_STORAGE_KEY = "webwigo.mapView"
+  var DEFAULT_MAP_VIEW = {
+    lat : 48.8567,
+    lng :  2.3508,
+    zoom: 16
+  }
 
   var map    = undefined
   var player = undefined
   var origin = undefined
   var zones  = []
+
+  function _loadMapView() {
+    try {
+      var raw = window.localStorage.getItem(MAP_VIEW_STORAGE_KEY)
+      if (raw) {
+        var parsed = JSON.parse(raw)
+        if (
+          parsed &&
+          typeof parsed.lat === "number" && isFinite(parsed.lat) &&
+          typeof parsed.lng === "number" && isFinite(parsed.lng) &&
+          typeof parsed.zoom === "number" && isFinite(parsed.zoom)
+        ) {
+          return {
+            lat : Math.max(-84, Math.min(84, parsed.lat)),
+            lng : Math.max(-180, Math.min(180, parsed.lng)),
+            zoom: Math.max(3, Math.min(18, Math.round(parsed.zoom)))
+          }
+        }
+      }
+    } catch (e) {
+      // Ignore storage/parse failures and fall back to default Paris view
+    }
+    return {
+      lat : DEFAULT_MAP_VIEW.lat,
+      lng : DEFAULT_MAP_VIEW.lng,
+      zoom: DEFAULT_MAP_VIEW.zoom
+    }
+  }
+
+  function _saveMapView() {
+    if (!map)
+      return
+    try {
+      var center = map.getCenter()
+      window.localStorage.setItem(MAP_VIEW_STORAGE_KEY, JSON.stringify({
+        lat : center.lat,
+        lng : center.lng,
+        zoom: map.getZoom()
+      }))
+    } catch (e) {
+      // Ignore storage quota or private-browsing errors
+    }
+  }
 
   function _mapOnPlayerMoveEnd(event) {
     player.setLatLng(
@@ -44,12 +94,12 @@ define([
     map.panTo(location)
   }
 
-  function _mapCreate(div, loc) {
+  function _mapCreate(div, loc, zoom) {
     map = L.map(div, {
       minZoom    : 3,
       maxZoom    : 18,
     })
-    map.setView(loc, 16)
+    map.setView(loc, typeof zoom === "number" ? zoom : DEFAULT_MAP_VIEW.zoom)
     map.setMaxBounds([[-85, -190], [+85, +190]])
 
     // layers setup (HTTPS-native, no API keys required)
@@ -63,6 +113,19 @@ define([
       maxZoom: 19
     })
 
+    var esriHybrid = L.layerGroup([
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        maxZoom: 19,
+        zIndex: 1
+      }),
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Labels &copy; Esri',
+        maxZoom: 19,
+        zIndex: 2
+      })
+    ])
+
     var openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
       maxZoom: 17
@@ -71,6 +134,7 @@ define([
     var layers = {
       "&nbsp;OpenStreetMap" : osm,
       "&nbsp;Esri Satellite": esriSat,
+      "&nbsp;Esri Hybrid"   : esriHybrid,
       "&nbsp;OpenTopoMap"   : openTopo
     }
 
@@ -128,18 +192,21 @@ define([
     player.on("dragend", _mapOnPlayerMoveEnd)
     player.on("drag"   , _.throttle(_mapOnPlayerMove, 500))
     player.addTo(map)
+
+    // persist map pan/zoom changes
+    map.on("moveend", _saveMapView)
+    map.on("zoomend", _saveMapView)
   }
 
   var ViewEMap = Backbone.View.extend({
     initialize: function() {
-      // FIXME: use localstorage to retrieve default location
-      // default location = Paris
+      var savedView = _loadMapView()
       origin = {
-        lat: 48.8567,
-        lng:  2.3508
+        lat: savedView.lat,
+        lng: savedView.lng
       }
 
-      _mapCreate($("#id-emap")[0], origin)
+      _mapCreate($("#id-emap")[0], origin, savedView.zoom)
 
       mMAP.Create()
       mMAP.Start (origin)

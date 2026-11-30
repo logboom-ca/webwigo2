@@ -177,3 +177,58 @@ li > a {
     font-size : 4em;
     text-align: center;
 }
+
+/* Global drag-and-drop cartridge overlay */
+#id-drop-overlay {
+    position        : fixed;
+    top             : 0;
+    left            : 0;
+    right           : 0;
+    bottom          : 0;
+    z-index         : 9999;
+    display         : flex;
+    align-items     : center;
+    justify-content : center;
+    background-color: rgba(20, 40, 65, 0.55);
+    pointer-events  : none;
+    opacity         : 0;
+    visibility      : hidden;
+    transition      : opacity 150ms ease, visibility 150ms ease;
+    box-sizing      : border-box;
+    padding         : 24px;
+}
+
+#id-drop-overlay.is-visible {
+    opacity   : 1;
+    visibility: visible;
+}
+
+#id-drop-overlay .drop-overlay-card {
+    box-sizing      : border-box;
+    padding         : 32px 48px;
+    border          : 2px dashed rgba(255, 255, 255, 0.85);
+    border-radius   : 12px;
+    background-color: rgba(74, 148, 219, 0.92);
+    color           : #ffffff;
+    text-align      : center;
+    box-shadow      : 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+#id-drop-overlay .drop-overlay-icon {
+    font-size    : 42px;
+    margin-bottom: 12px;
+    display      : block;
+}
+
+#id-drop-overlay .drop-overlay-title {
+    font-size  : 20px;
+    font-weight: 600;
+    margin     : 0 0 6px 0;
+}
+
+#id-drop-overlay .drop-overlay-hint {
+    font-size: 13px;
+    opacity  : 0.9;
+    margin   : 0;
+}
+

@@ -28,7 +28,7 @@ define([
       var t
       //
       // detect BOM and remove it if necessary
-      // http://en.wikipedia.org/wiki/Byte_order_mark
+      // https://en.wikipedia.org/wiki/Byte_order_mark
       //
       if ((txt.charCodeAt(0) == 0xef) && (txt.charCodeAt(1) == 0xbb) && (txt.charCodeAt(2) == 0xbf)) {
         t = txt.substring(3)
