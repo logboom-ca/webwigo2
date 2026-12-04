@@ -132,6 +132,8 @@ define([
       if (obj.onshow != null)
         obj.onshow()
       refresh()
+      if (_scrdiv)
+        $(_scrdiv).scrollTop(0)
       dump("S<<<")
     }
   }

@@ -26,6 +26,78 @@ define([
 
   // emulator window (dialog)
   var _emulvdlg   = undefined
+  var HEADER_CLEARANCE = 48
+  var FOOTER_CLEARANCE = 20
+
+  function _getViewportSize() {
+    var vw = (typeof window !== "undefined" && window.innerWidth) ||
+      (document.documentElement && document.documentElement.clientWidth) || 1024
+    var vh = (typeof window !== "undefined" && window.innerHeight) ||
+      (document.documentElement && document.documentElement.clientHeight) || 768
+    return { width: vw, height: vh }
+  }
+
+  function _syncEmulatorLayout() {
+    if (!_emulvdlg || !_emulvdlg.length)
+      return
+    var $content = $("#id-emul")
+    if (!$content.length || !$content.is(":visible"))
+      return
+
+    var dlgHeight   = _emulvdlg.innerHeight()
+    var titleHeight = _emulvdlg.find(".ui-dialog-titlebar").outerHeight(true) || 36
+    var available   = Math.max(120, Math.floor(dlgHeight - titleHeight - 6))
+    $content.css({
+      height   : available + "px",
+      maxHeight: available + "px",
+      width    : "auto",
+      overflowY: "auto",
+      overflowX: "hidden"
+    })
+  }
+
+  function _clampEmulatorToViewport() {
+    if (!_emulvdlg || !_emulvdlg.length || !_emulvdlg.is(":visible"))
+      return
+    var $content = $("#id-emul")
+    if (!$content.length)
+      return
+
+    var vp   = _getViewportSize()
+    var maxW = Math.max(280, Math.floor(vp.width * 0.95))
+    var maxH = Math.max(240, vp.height - HEADER_CLEARANCE - FOOTER_CLEARANCE - 16)
+
+    $content.dialog("option", {
+      maxWidth : maxW,
+      maxHeight: maxH
+    })
+
+    var curW = _emulvdlg.outerWidth()
+    var curH = _emulvdlg.outerHeight()
+    if (curW > maxW)
+      $content.dialog("option", "width", maxW)
+    if (curH > maxH)
+      $content.dialog("option", "height", maxH)
+
+    var pos     = _emulvdlg.offset()
+    var titleH  = _emulvdlg.find(".ui-dialog-titlebar").outerHeight(true) || 36
+    var dlgW    = _emulvdlg.outerWidth()
+    var minLeft = 8
+    var maxLeft = Math.max(minLeft, vp.width - dlgW - 8)
+    var minTop  = HEADER_CLEARANCE
+    var maxTop  = Math.max(minTop, vp.height - FOOTER_CLEARANCE - titleH)
+
+    if (pos) {
+      var clampedLeft = Math.round(Math.min(Math.max(pos.left, minLeft), maxLeft))
+      var clampedTop  = Math.round(Math.min(Math.max(pos.top,  minTop ), maxTop ))
+      _emulvdlg.css({
+        left: clampedLeft + "px",
+        top : clampedTop + "px"
+      })
+    }
+
+    _syncEmulatorLayout()
+  }
 
   // toggle play/stop button
   function _toggle_playstop(fl) {
@@ -53,25 +125,81 @@ define([
         if (_emulvdlg) {
           if (srcidx == SECTION_HOME)
             _emulvdlg.hide()
-          if (dstidx == SECTION_HOME)
+          if (dstidx == SECTION_HOME) {
             _emulvdlg.show()
+            _clampEmulatorToViewport()
+          }
         }
       })
 
+      var handleResize = _.throttle(function() {
+        _clampEmulatorToViewport()
+      }, 100)
+      $(window).on("resize.webwigoEmul", handleResize)
+      this.listenTo(App, "evt-app-on-window-resize", handleResize)
+
       this.listenTo(mRDR, "evt-gwx-loaded", function(gwx) {
         if (_emulvdlg == undefined) {
+          var vp   = _getViewportSize()
+          var maxW = Math.max(280, Math.floor(vp.width * 0.95))
+          var maxH = Math.max(240, vp.height - HEADER_CLEARANCE - FOOTER_CLEARANCE - 16)
+          var initW = Math.min(420, maxW)
+          var initH = Math.min(540, maxH)
+
           $("#id-emul").dialog({
-            dialogClass: "vdlg-margin-top",
-            position   : { at: "right top" },
-            minWidth   : 400,
-            title      : "Emulator"
+            dialogClass: "webwigo-emul-dialog",
+            position   : {
+              my       : "right top",
+              at       : "right-12 top+56",
+              of       : window,
+              collision: "fit"
+            },
+            width      : initW,
+            height     : initH,
+            minWidth   : 280,
+            minHeight  : 240,
+            maxWidth   : maxW,
+            maxHeight  : maxH,
+            resizable  : true,
+            title      : "Emulator",
+            open       : function() {
+              _syncEmulatorLayout()
+            },
+            resize     : function() {
+              _syncEmulatorLayout()
+            },
+            resizeStop : function() {
+              _clampEmulatorToViewport()
+            },
+            drag       : function(event, ui) {
+              if (!ui || !ui.position || !_emulvdlg)
+                return
+              var curVp  = _getViewportSize()
+              var dlgW   = _emulvdlg.outerWidth()
+              var titleH = _emulvdlg.find(".ui-dialog-titlebar").outerHeight(true) || 36
+              var minL   = 8
+              var maxL   = Math.max(minL, curVp.width - dlgW - 8)
+              var minT   = HEADER_CLEARANCE
+              var maxT   = Math.max(minT, curVp.height - FOOTER_CLEARANCE - titleH)
+              ui.position.left = Math.round(Math.min(Math.max(ui.position.left, minL), maxL))
+              ui.position.top  = Math.round(Math.min(Math.max(ui.position.top,  minT), maxT))
+            }
           }).dialogExtend({
             titlebar   : "transparent",
             closable   : false,
-            minimizable: true
+            minimizable: true,
+            restore    : function() {
+              _clampEmulatorToViewport()
+            }
           })
           _emulvdlg = $("#id-emul").dialog("widget")
 
+          // Prevent wheel/touch scrolling inside the emulator from being hijacked by fullPage.js
+          _emulvdlg.on("wheel mousewheel DOMMouseScroll touchmove", function(e) {
+            e.stopPropagation()
+          })
+
+          _clampEmulatorToViewport()
           mEMU.Create("#id-emul")
         }
         mEMU.Start()

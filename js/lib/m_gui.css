@@ -96,12 +96,15 @@
 }
 
 .wig-image {
-  max-width: 256px;
+  max-width: 100%;
+  height   : auto;
 }
 
 .wig-image-container {
   text-align: center;
   overflow  : hidden;
+  max-width : 256px;
+  margin    : 0 auto;
 }
 
 .wig-spacer {

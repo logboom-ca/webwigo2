@@ -22,6 +22,33 @@ define([
 
   var _wURL = window.webkitURL || window.mozURL || window.URL
 
+  var _MIME_BY_EXT = {
+    mp3 : "audio/mpeg",
+    wav : "audio/wav",
+    ogg : "audio/ogg",
+    jpg : "image/jpeg",
+    jpeg: "image/jpeg",
+    gif : "image/gif",
+    bmp : "image/bmp",
+    png : "image/png"
+  }
+
+  function _mimeFromFilename(filename) {
+    if (!filename || typeof filename !== "string")
+      return "image/png"
+    var match = filename.match(/\.([a-z0-9]+)$/i)
+    if (!match)
+      return "image/png"
+    var ext = match[1].toLowerCase()
+    return _MIME_BY_EXT[ext] || "image/png"
+  }
+
+  function _basename(path) {
+    var normalized = String(path).replace(/\\/g, "/")
+    var idx = normalized.lastIndexOf("/")
+    return idx === -1 ? normalized : normalized.slice(idx + 1)
+  }
+
   var mGWZ = mSRC.extend({
 
     _zip : null,
@@ -71,11 +98,51 @@ define([
 
     getMediaData: function(filename, cb_onSuccess) {
       var that = this
+      if (!that._zip || !filename) {
+        if (typeof cb_onSuccess === "function")
+          cb_onSuccess("")
+        return
+      }
+
       var zobj = that._zip.file(filename)
+      var matchedName = zobj ? zobj.name : null
+
+      if (!zobj && that._zip.files) {
+        var targetPath = String(filename).replace(/\\/g, "/").toLowerCase()
+        var targetBase = _basename(filename).toLowerCase()
+        var baseMatch  = null
+
+        for (var key in that._zip.files) {
+          if (!Object.prototype.hasOwnProperty.call(that._zip.files, key))
+            continue
+          var entry = that._zip.files[key]
+          if (!entry || entry.dir)
+            continue
+          var entryName = entry.name || key
+          var normName  = String(entryName).replace(/\\/g, "/").toLowerCase()
+          if (normName === targetPath) {
+            zobj = entry
+            matchedName = entryName
+            break
+          }
+          if (!baseMatch && _basename(entryName).toLowerCase() === targetBase) {
+            baseMatch = entry
+          }
+        }
+
+        if (!zobj && baseMatch) {
+          zobj = baseMatch
+          matchedName = baseMatch.name
+        }
+      }
+
       if (zobj) {
         var tarr = zobj.asArrayBuffer()
-        var blob = new Blob([tarr], { type: "image/png" })
-        cb_onSuccess(_wURL.createObjectURL(blob))
+        var blob = new Blob([tarr], { type: _mimeFromFilename(matchedName || filename) })
+        if (typeof cb_onSuccess === "function")
+          cb_onSuccess(_wURL.createObjectURL(blob))
+      } else if (typeof cb_onSuccess === "function") {
+        cb_onSuccess("")
       }
     },
 
