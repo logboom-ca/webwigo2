@@ -148,13 +148,18 @@ define([
       case gwx.TYPE_GWZ:
         var item = _medias[id]
         if (item != null && item.resources) {
-          var files = item.resources
+          var files = Array.isArray(item.resources)
+            ? item.resources
+            : Object.keys(item.resources).map(function(k) { return item.resources[k] })
           var fallback = null
           for(var i = 0 ; i < files.length ; i++) {
-            var fn = files[i] && files[i].Filename
+            var res = files[i]
+            var fn = typeof res === "string"
+              ? res
+              : (res && (res.Filename || res.filename))
             if (!fn)
               continue
-            if (/\.(mp3|wav|ogg)$/i.test(fn)) {
+            if (/\.(mp3|wav|ogg|m4a|aac)$/i.test(fn)) {
               gwx.getMediaData(fn, cb_onSuccess)
               return
             }
@@ -166,6 +171,7 @@ define([
             return
           }
         }
+        console.warn("Wherigo audio resource not found for media id:", id)
         break
       case gwx.TYPE_GWC:
         gwx.getMediaData(id, cb_onSuccess)

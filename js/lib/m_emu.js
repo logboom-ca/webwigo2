@@ -94,7 +94,7 @@ define([
     // not locationless: player location = cartridge location
     var gwx = mRDR.getReader()
     var dat = gwx.getCartMetaData()
-    if (! dat.locless)
+    if (! dat.locless && dat.location)
       mMAP.Start(dat.location)
 
     mGUI.ShowSplashScreen(gwx)
@@ -151,12 +151,18 @@ define([
     //
     _this.listenTo(mWIG, "evt-wig-cartridge-loaded", function() {
       var gwx = mRDR.getReader()
+      var dat = gwx.getCartMetaData()
       var loc = mGPS.getPlayerLocation()
 
-      if (gwx.getCartMetaData().locless)
+      if (dat.locless) {
         mLUA.Call("JS2LUA_SetStartingLocation", loc.lat, loc.lng)
-
-      mMAP.Start(loc)
+        mMAP.Start(loc)
+      } else if (dat.location) {
+        mMAP.setOrigin(dat.location)
+        mMAP.setPlayerLocation(loc)
+      } else {
+        mMAP.Start(loc)
+      }
       // FIXME
       //if (mCFG.gpsAutomaticStart())
       //  mGPS.Start()

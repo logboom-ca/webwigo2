@@ -22,6 +22,7 @@ define([
   var _this            = {}
   var _zones           = {}
   var _playerLocation  = null
+  var _origin          = null
   var _activeBaseLayer = "OpenStreetMap"
 
   function _normalizePoints(rawPoints) {
@@ -158,21 +159,39 @@ define([
 
   _this.setPlayerLocation = function(loc) {
     if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number" || !isFinite(loc.lat) || !isFinite(loc.lng))
-      return _playerLocation || { lat: 0, lng: 0 }
+      return _playerLocation ? { lat: _playerLocation.lat, lng: _playerLocation.lng } : { lat: 0, lng: 0 }
 
     var bounds  = {
       lat:  84,
       lng: 180
     }
+    var lat = loc.lat
+    var lng = loc.lng
     // fix location according to bounds
-    if (Math.abs(loc.lat) > bounds.lat)
-      loc.lat = ((loc.lat > 0) ? +1 : -1) * bounds.lat
-    if (Math.abs(loc.lng) > bounds.lng)
-      loc.lng = ((loc.lng > 0) ? +1 : -1) * bounds.lng
+    if (Math.abs(lat) > bounds.lat)
+      lat = ((lat > 0) ? +1 : -1) * bounds.lat
+    if (Math.abs(lng) > bounds.lng)
+      lng = ((lng > 0) ? +1 : -1) * bounds.lng
 
-    _playerLocation = { lat: loc.lat, lng: loc.lng }
-    _this.trigger("evt-map-set-player-location", loc)
-    return loc
+    _playerLocation = { lat: lat, lng: lng }
+    _this.trigger("evt-map-set-player-location", { lat: lat, lng: lng })
+    return { lat: lat, lng: lng }
+  }
+
+  _this.setOrigin = function(loc) {
+    if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number" || !isFinite(loc.lat) || !isFinite(loc.lng))
+      return _origin ? { lat: _origin.lat, lng: _origin.lng } : null
+    var lat = Math.max(-84, Math.min(84, loc.lat))
+    var lng = Math.max(-180, Math.min(180, loc.lng))
+    _origin = { lat: lat, lng: lng }
+    _this.trigger("evt-map-origin", { lat: lat, lng: lng })
+    return { lat: lat, lng: lng }
+  }
+
+  _this.getOrigin = function() {
+    if (!_origin)
+      return null
+    return { lat: _origin.lat, lng: _origin.lng }
   }
 
   //
@@ -217,7 +236,9 @@ define([
   }
 
   _this.Start = function(loc) {
-    _this.trigger("evt-map-start", _this.setPlayerLocation(loc))
+    var clamped = _this.setPlayerLocation(loc)
+    _origin = { lat: clamped.lat, lng: clamped.lng }
+    _this.trigger("evt-map-start", { lat: clamped.lat, lng: clamped.lng })
   }
 
   _this.Create = function() {

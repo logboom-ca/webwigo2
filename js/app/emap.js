@@ -426,7 +426,9 @@ define([
       title   : "Zoom and center map to cartridge start location",
       icon    : "fa fa-circle-o fa-lg",
       callback: function() {
-        map.setView(origin, 16)
+        var target = (typeof mMAP.getOrigin === "function" && mMAP.getOrigin()) || origin
+        if (target && typeof target.lat === "number" && typeof target.lng === "number" && isFinite(target.lat) && isFinite(target.lng))
+          map.setView([target.lat, target.lng], 16, { animate: true })
       }
     }).addTo(map)
 
@@ -434,10 +436,12 @@ define([
       title   : "Move player to cartridge start location",
       icon    : "fa fa-dot-circle-o fa-lg",
       callback: function() {
-        player.setLatLng(
-          mMAP.setPlayerLocation(origin)
-        )
-        map.setView(origin, 16)
+        var target = (typeof mMAP.getOrigin === "function" && mMAP.getOrigin()) || origin
+        if (!target || typeof target.lat !== "number" || typeof target.lng !== "number" || !isFinite(target.lat) || !isFinite(target.lng))
+          return
+        var clamped = mMAP.setPlayerLocation({ lat: target.lat, lng: target.lng })
+        player.setLatLng(clamped)
+        map.setView([clamped.lat, clamped.lng], 16, { animate: true })
       }
     }).addTo(map)
 
@@ -559,9 +563,18 @@ define([
 
       // mMAP.Setup(location) event
       this.listenTo(mMAP, "evt-map-start", function(loc) {
-        player.setLatLng(loc)
-        _mapPanTo(loc)
-        origin = loc
+        if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number")
+          return
+        origin = { lat: loc.lat, lng: loc.lng }
+        player.setLatLng(origin)
+        _mapPanTo(origin)
+      })
+
+      // Update cartridge start origin without moving the player
+      this.listenTo(mMAP, "evt-map-origin", function(loc) {
+        if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number")
+          return
+        origin = { lat: loc.lat, lng: loc.lng }
       })
 
       // Update zone distances whenever player moves

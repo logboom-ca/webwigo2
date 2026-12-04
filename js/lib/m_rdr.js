@@ -49,7 +49,7 @@ define([
       }
     } else {
       function _type(filename) {
-        if (filename.search(/\.gwz$/i) != -1)
+        if (filename.search(/\.gwz(\.zip)?$/i) != -1)
           return "GWZ"
         if (filename.search(/\.gwc$/i) != -1)
           return "GWC"

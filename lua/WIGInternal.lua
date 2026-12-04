@@ -323,6 +323,9 @@ function LUA2JS_PlayAudio(mediaObj)
   local idx = mediaObj
   if type(mediaObj) == "table" then
     idx = mediaidx(mediaObj)
+    if idx and idx ~= false then
+      LUA2JS_RefreshMedia(mediaObj)
+    end
   end
   if idx and idx ~= false then
     js.run("mWIG.PlayAudio("..convert_args({ idx })..")")
@@ -448,16 +451,16 @@ WIGInternal.GetInput = function(obj)
   LUA2JS_GetInput(obj)
 end
 
-WIGInternal.MediaEvent = function(event, mediaObj)
-  local ev = type(event) == "string" and string.lower(event) or ""
-  if ev == "play" or ev == "playaudio" or ev == "start" then
-    LUA2JS_PlayAudio(mediaObj)
-  elseif ev == "stop" or ev == "stopsound" then
+WIGInternal.MediaEvent = function(arg1, arg2)
+  print("INFO ", "MediaEvent", tostring(arg1), tostring(arg2))
+  local mediaObj = type(arg1) == "table" and arg1 or (type(arg2) == "table" and arg2 or nil)
+  local event    = type(arg1) == "string" and string.lower(arg1) or (type(arg2) == "string" and string.lower(arg2) or "")
+  if event == "stop" or event == "stopsound" then
     LUA2JS_StopSound()
-  elseif type(event) == "table" and mediaObj == nil then
-    LUA2JS_PlayAudio(event)
+  elseif mediaObj ~= nil then
+    LUA2JS_PlayAudio(mediaObj)
   else
-    print("ERROR", "MediaEvent", event, mediaObj, "(not implemented)")
+    print("ERROR", "MediaEvent", arg1, arg2, "(unhandled)")
   end
 end
 

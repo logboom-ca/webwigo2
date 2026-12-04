@@ -26,6 +26,8 @@ define([
     mp3 : "audio/mpeg",
     wav : "audio/wav",
     ogg : "audio/ogg",
+    m4a : "audio/mp4",
+    aac : "audio/aac",
     jpg : "image/jpeg",
     jpeg: "image/jpeg",
     gif : "image/gif",
@@ -49,6 +51,13 @@ define([
     return idx === -1 ? normalized : normalized.slice(idx + 1)
   }
 
+  function _isIgnoredZipEntry(name) {
+    if (!name)
+      return true
+    var norm = String(name).replace(/\\/g, "/")
+    return /(^|\/)__MACOSX\//i.test(norm) || /(^|\/)\._/.test(norm)
+  }
+
   var mGWZ = mSRC.extend({
 
     _zip : null,
@@ -70,7 +79,7 @@ define([
           return
         }
         $.each(that._zip.files, function(index, entry) {
-          if (that.isCode(entry.name))
+          if (!entry.dir && !_isIgnoredZipEntry(entry.name) && that.isCode(entry.name))
             code = entry.asBinary()
         })
         if (code != null) {
@@ -119,6 +128,8 @@ define([
           if (!entry || entry.dir)
             continue
           var entryName = entry.name || key
+          if (_isIgnoredZipEntry(entryName))
+            continue
           var normName  = String(entryName).replace(/\\/g, "/").toLowerCase()
           if (normName === targetPath) {
             zobj = entry
@@ -150,7 +161,7 @@ define([
       var that = this
       var list = []
       $.each(that._zip.files, function(index, entry) {
-        if (that.isCode(entry.name) || that.isImage(entry.name) || that.isSound(entry.name))
+        if (!entry.dir && !_isIgnoredZipEntry(entry.name) && (that.isCode(entry.name) || that.isImage(entry.name) || that.isSound(entry.name)))
           list.push(entry.name)
       })
       return list

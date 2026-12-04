@@ -45,14 +45,16 @@ define([
   }
 
   _this.setPlayerLocation = function(loc) {
+    if (!loc || typeof loc.lat !== "number" || typeof loc.lng !== "number" || !isFinite(loc.lat) || !isFinite(loc.lng))
+      return
     currloc.lat = loc.lat
     currloc.lng = loc.lng
     if (isrunning)
-      _this.trigger("evt-gps-set-player-location", currloc, accuracy)
+      _this.trigger("evt-gps-set-player-location", { lat: currloc.lat, lng: currloc.lng }, accuracy)
   }
 
   _this.getPlayerLocation = function() {
-    return currloc
+    return { lat: currloc.lat, lng: currloc.lng }
   }
 
   _this.Start = function() {

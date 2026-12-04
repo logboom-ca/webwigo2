@@ -244,7 +244,7 @@ define([
       * @returns  {boolean} true if media is a sound (wav, mp3, fdl or ogg)
       */
     isSound: function(filename) {
-      return (filename.search(/\.wav$|\.mp3$|\.fdl$|\.ogg$/i) != -1)
+      return (filename.search(/\.wav$|\.mp3$|\.fdl$|\.ogg$|\.m4a$|\.aac$/i) != -1)
     }
   })
 

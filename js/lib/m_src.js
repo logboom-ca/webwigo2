@@ -127,17 +127,26 @@ define([
         return getLStr(cart, code, name)
       }
       function isPlayAnywhere(cart, code) {
-        var r = new RegExp(cart+"\\.StartingLocation[\\s]*=[\\s]*Wherigo\\.INVALID_ZONEPOINT")
-        return (code.match(r) != null)
+        var r = new RegExp(cart+"\\.StartingLocation\\s*=\\s*(?:Wherigo\\.)?INVALID_ZONEPOINT")
+        if (code.match(r) != null)
+          return true
+        var r360 = new RegExp(cart+"\\.StartingLocation\\s*=\\s*(?:Wherigo\\.)?ZonePoint\\s*\\(\\s*360(?:\\.0*)?\\s*,\\s*360(?:\\.0*)?")
+        return (code.match(r360) != null)
       }
       function getStartLocation(cart, code) {
-        var r = new RegExp(cart+"\\.StartingLocation[\\s]*=[\\s]*?ZonePoint\\(.+?\\)")
+        var r = new RegExp(cart+"\\.StartingLocation\\s*=\\s*(?:Wherigo\\.)?ZonePoint\\s*\\(([^)]+)\\)")
         var m = code.match(r)
         if (m != null) {
-          m = m[0].match(/\(.+?\)/)
-          m = m[0].substr(1, m[0].length-1)
-          m = m.split(",")
-          return { lat: parseFloat(m[0]), lng: parseFloat(m[1]) }
+          var parts = m[1].split(",")
+          var lat = parseFloat(parts[0])
+          var lng = parseFloat(parts[1])
+          if (
+            isFinite(lat) && isFinite(lng) &&
+            !(lat == 360 && lng == 360) &&
+            Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+          ) {
+            return { lat: lat, lng: lng }
+          }
         }
         return undefined
       }

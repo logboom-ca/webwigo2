@@ -164,7 +164,7 @@ define([
       }
     },
     _isSupportedFile: function(file) {
-      return !!(file && file.name && /\.(gwc|gwz|lua)$/i.test(file.name))
+      return !!(file && file.name && /\.(gwc|gwz(\.zip)?|lua)$/i.test(file.name))
     },
     _loadFile: function(file) {
       if (!file)
@@ -176,7 +176,7 @@ define([
           this.show(false)
         $("#id-load-loc-nam").text(file.name || "")
         $("#id-load-err-msg").text(
-          'Unsupported file "' + (file.name || "unknown") + '". Please select or drop a .gwc, .gwz, or .lua cartridge file.'
+          'Unsupported file "' + (file.name || "unknown") + '". Please select or drop a .gwc, .gwz, .gwz.zip, or .lua cartridge file.'
         )
         $("#id-load-err").show()
         return
@@ -201,7 +201,7 @@ define([
             '<div class="drop-overlay-card">' +
               '<i class="fa fa-cloud-upload drop-overlay-icon"></i>' +
               '<p class="drop-overlay-title">Drop Wherigo cartridge to load</p>' +
-              '<p class="drop-overlay-hint">Supports .gwc, .gwz, and .lua files</p>' +
+              '<p class="drop-overlay-hint">Supports .gwc, .gwz, .gwz.zip, and .lua files</p>' +
             '</div>' +
           '</div>'
         )

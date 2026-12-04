@@ -25,6 +25,8 @@ define([
 
   var _this = {}
   var _currentAudio = null
+  var _pendingAudioSrc = null
+  var _unlockBound = false
 
   //
   // utility routine to replace <br> by spaces in a string (for ellipsis)
@@ -486,7 +488,29 @@ define([
     mLUA.Call("JS2LUA_ExecuteCommand", objidx, cmdidx, tgtidx)
   }
 
+  function _clearPendingAudio() {
+    _pendingAudioSrc = null
+  }
+
+  function _bindAudioUnlock() {
+    if (_unlockBound || typeof document === "undefined")
+      return
+    _unlockBound = true
+    var unlockEvents = ["pointerdown", "touchstart", "click", "keydown"]
+    var onGesture = function() {
+      if (_pendingAudioSrc) {
+        var pending = _pendingAudioSrc
+        _pendingAudioSrc = null
+        _this.PlayAudio(pending)
+      }
+    }
+    for (var i = 0; i < unlockEvents.length; i++) {
+      document.addEventListener(unlockEvents[i], onGesture, true)
+    }
+  }
+
   _this.StopAudio = function() {
+    _clearPendingAudio()
     if (_currentAudio) {
       try {
         _currentAudio.pause()
@@ -502,6 +526,7 @@ define([
     _this.StopAudio()
     if (!src || typeof Audio === "undefined")
       return
+    _bindAudioUnlock()
     try {
       var audio = new Audio(src)
       _currentAudio = audio
@@ -509,7 +534,8 @@ define([
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(function(err) {
           if (err && err.name === "NotAllowedError") {
-            console.warn("Wherigo audio playback blocked by browser autoplay policy.")
+            _pendingAudioSrc = src
+            console.warn("Wherigo audio playback blocked by browser autoplay policy; will play on next interaction.")
           } else if (err && err.name !== "AbortError") {
             console.warn("Wherigo audio playback error:", err.message || err)
           }
