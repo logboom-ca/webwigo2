@@ -1,19 +1,25 @@
-/*
-    Copyright (C) 2019 Nicolas Bertin
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
+/**
+ * Copyright (C) 2019 Nicolas Bertin
+ * Modifications Copyright (C) 2026 Michael Sweet (with AI-assisted code generation)
+ *
+ * Modified by Michael Sweet:
+ * - Added right-popout Leaflet base-layer selector layout
+ * - Added styles for Click-to-Move toggle, Zones Quick-Jump drawer, Stop Audio buttons, and drag-and-drop overlay
+ * - Added styles for draggable floating Inspector & Event Log dialog and resizable/scrollable Emulator dialog
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
 @CHARSET "ISO-8859-1";
 
@@ -1033,6 +1039,56 @@ li > a {
     white-space  : pre-wrap;
 }
 
+#id-tab-btn-stopaudio {
+    display        : inline-flex;
+    align-items    : center;
+    gap            : 5px;
+    padding        : 3px 9px;
+    border-radius  : 4px;
+    background     : #c9302c;
+    color          : #ffffff !important;
+    font-size      : 13px;
+    font-weight    : 600;
+    line-height    : 1.2;
+    vertical-align : middle;
+    text-decoration: none;
+    box-shadow     : 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+#id-tab-btn-stopaudio:hover,
+#id-tab-btn-stopaudio:focus {
+    background     : #ac2925;
+    color          : #ffffff !important;
+    text-decoration: none;
+}
+
+.webwigo-emul-stopaudio-btn {
+    position       : absolute;
+    right          : 34px;
+    top            : 50%;
+    transform      : translateY(-50%);
+    display        : inline-flex;
+    align-items    : center;
+    gap            : 4px;
+    height         : 22px;
+    padding        : 0 7px;
+    border         : 1px solid #b52b27;
+    border-radius  : 3px;
+    background     : #d9534f;
+    color          : #ffffff;
+    font-size      : 11px;
+    font-weight    : 600;
+    line-height    : 1;
+    cursor         : pointer;
+    z-index        : 2;
+}
+
+.webwigo-emul-stopaudio-btn:hover,
+.webwigo-emul-stopaudio-btn:focus {
+    background: #c9302c;
+    outline   : none;
+}
+
 /* Responsive layout polish for narrow viewports */
 @media (max-width: 768px) {
     #header,
@@ -1064,7 +1120,8 @@ li > a {
         padding: 0 6px;
     }
 
-    #id-tab-btn-inspector .inspector-nav-label {
+    #id-tab-btn-inspector .inspector-nav-label,
+    #id-tab-btn-stopaudio .stopaudio-nav-label {
         display: none;
     }
 

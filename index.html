@@ -1,5 +1,11 @@
 <!--
     Copyright (C) 2019 Nicolas Bertin
+    Modifications Copyright (C) 2026 Michael Sweet (with AI-assisted code generation)
+
+    Modified by Michael Sweet:
+    - Added Inspector & Event Log navigation toggle, Stop Audio button, and floating drawer container
+    - Added RequireJS AMD loader guard and synchronous js/boot.js initialization
+    - Added PWA service worker registration and normalScrollElements support for dialogs
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -109,6 +115,9 @@
         <li>|</li>
         <li>
           <a id="id-tab-btn-inspector" href="#" role="button" aria-expanded="false" aria-controls="id-inspector" title="Inspector &amp; Event Log"><i class="fa fa-bug"></i><span class="inspector-nav-label"> Inspector</span></a>
+        </li>
+        <li id="id-tab-item-stopaudio" style="display: none;">
+          <a id="id-tab-btn-stopaudio" href="#" role="button" title="Stop audio"><i class="fa fa-stop-circle"></i><span class="stopaudio-nav-label"> Stop Audio</span></a>
         </li>
       </ul>
       <ul id="menu-right" class="menu">

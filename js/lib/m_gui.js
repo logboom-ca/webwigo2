@@ -1,19 +1,25 @@
-/*
-    Copyright (C) 2019 Nicolas Bertin
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-    You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <https://www.gnu.org/licenses/>.
-*/
+/**
+ * Copyright (C) 2019 Nicolas Bertin
+ * Modifications Copyright (C) 2026 Michael Sweet (with AI-assisted code generation)
+ *
+ * Modified by Michael Sweet:
+ * - Added PlayAudio and StopAudio handlers wired to Wherigo audio events
+ * - Added automatic browser autoplay-policy retry on next user interaction
+ * - Added audio playback state tracking and evt-gui-audio-state notifications for Stop Audio controls
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
 
 define([
   "lib/m_lua",
@@ -25,7 +31,10 @@ define([
 
   var _this = {}
   var _currentAudio = null
+  var _isAudioPlaying = false
+  var _currentAudioName = ""
   var _pendingAudioSrc = null
+  var _pendingAudioId = null
   var _unlockBound = false
 
   //
@@ -490,6 +499,20 @@ define([
 
   function _clearPendingAudio() {
     _pendingAudioSrc = null
+    _pendingAudioId = null
+  }
+
+  function _setAudioState(playing, name) {
+    var nextPlaying = !!playing
+    var nextName = nextPlaying ? (name || "") : ""
+    if (_isAudioPlaying === nextPlaying && _currentAudioName === nextName)
+      return
+    _isAudioPlaying = nextPlaying
+    _currentAudioName = nextName
+    _this.trigger("evt-gui-audio-state", {
+      playing: _isAudioPlaying,
+      name   : _currentAudioName
+    })
   }
 
   function _bindAudioUnlock() {
@@ -497,11 +520,17 @@ define([
       return
     _unlockBound = true
     var unlockEvents = ["pointerdown", "touchstart", "click", "keydown"]
-    var onGesture = function() {
+    var onGesture = function(evt) {
       if (_pendingAudioSrc) {
-        var pending = _pendingAudioSrc
+        var target = evt && evt.target
+        if (target && typeof target.closest === "function" && target.closest("#id-tab-btn-stopaudio, #id-emul-stopaudio")) {
+          return
+        }
+        var pendingSrc = _pendingAudioSrc
+        var pendingId = _pendingAudioId
         _pendingAudioSrc = null
-        _this.PlayAudio(pending)
+        _pendingAudioId = null
+        _this.PlayAudio(pendingSrc, pendingId)
       }
     }
     for (var i = 0; i < unlockEvents.length; i++) {
@@ -509,40 +538,66 @@ define([
     }
   }
 
+  _this.isAudioPlaying = function() {
+    return _isAudioPlaying
+  }
+
   _this.StopAudio = function() {
     _clearPendingAudio()
     if (_currentAudio) {
+      var prev = _currentAudio
+      _currentAudio = null
       try {
-        _currentAudio.pause()
-        _currentAudio.currentTime = 0
+        prev.pause()
+        prev.currentTime = 0
       } catch (e) {
         // Ignore media reset errors
       }
-      _currentAudio = null
     }
+    _setAudioState(false, "")
   }
 
-  _this.PlayAudio = function(src) {
+  _this.PlayAudio = function(src, id) {
     _this.StopAudio()
     if (!src || typeof Audio === "undefined")
       return
     _bindAudioUnlock()
+    var mediaName = (id !== undefined && id !== null && typeof mWIG.getMediaName === "function")
+      ? mWIG.getMediaName(id)
+      : ""
     try {
       var audio = new Audio(src)
       _currentAudio = audio
+      var onFinished = function() {
+        if (_currentAudio === audio) {
+          _currentAudio = null
+          _setAudioState(false, "")
+        }
+      }
+      if (typeof audio.addEventListener === "function") {
+        audio.addEventListener("ended", onFinished)
+        audio.addEventListener("error", onFinished)
+      }
+      _setAudioState(true, mediaName)
       var playPromise = audio.play()
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(function(err) {
           if (err && err.name === "NotAllowedError") {
-            _pendingAudioSrc = src
+            if (_currentAudio === audio) {
+              _pendingAudioSrc = src
+              _pendingAudioId = id
+            }
             console.warn("Wherigo audio playback blocked by browser autoplay policy; will play on next interaction.")
           } else if (err && err.name !== "AbortError") {
             console.warn("Wherigo audio playback error:", err.message || err)
+            onFinished()
           }
         })
       }
     } catch (e) {
       console.warn("Wherigo audio playback error:", e.message || e)
+      _currentAudio = null
+      _setAudioState(false, "")
     }
   }
 
@@ -592,8 +647,8 @@ define([
       ShowScreen(idxScreen, idxObject)
     })
 
-    _this.listenTo(mWIG, "evt-wig-playaudio", function(src) {
-      _this.PlayAudio(src)
+    _this.listenTo(mWIG, "evt-wig-playaudio", function(src, id) {
+      _this.PlayAudio(src, id)
     })
 
     _this.listenTo(mWIG, "evt-wig-stopsound", function() {

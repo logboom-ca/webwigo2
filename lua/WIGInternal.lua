@@ -1,5 +1,10 @@
 --[[
     Copyright (C) 2019 Nicolas Bertin
+    Modifications Copyright (C) 2026 Michael Sweet (with AI-assisted code generation)
+
+    Modified by Michael Sweet:
+    - Added LUA2JS_PlayAudio (with ZMedia refresh) and LUA2JS_StopSound JS bridge routines
+    - Implemented WIGInternal.NotifyOS("StopSound") and argument-order-agnostic WIGInternal.MediaEvent routing
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
