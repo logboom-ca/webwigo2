@@ -5,6 +5,7 @@
     Modified by Michael Sweet:
     - Added LUA2JS_PlayAudio (with ZMedia refresh) and LUA2JS_StopSound JS bridge routines
     - Implemented WIGInternal.NotifyOS("StopSound") and argument-order-agnostic WIGInternal.MediaEvent routing
+    - Added JS2LUA_ClickObject, hasOnClick serialization, safe cleanstr, and boolean command Enabled handling
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -59,7 +60,10 @@ function jsonencode(obj)
 end
 
 function cleanstr(s)
-  local r = s
+  if s == nil then
+    return ""
+  end
+  local r = tostring(s)
   r = r:gsub("\r"        , ""    ) -- remove CR
   r = r:gsub("\\n"       , "\n"  ) -- replace '\n' with LF
   r = r:gsub("<[bB][rR]>", "\n"  ) -- replace <BR> with CRLF
@@ -131,6 +135,20 @@ function JS2LUA_ExecuteCommand(objidx, cmdidx, tgtidx)
       end
     else
       cmd:exec()
+    end
+  end
+end
+
+function JS2LUA_ClickObject(objidx)
+  if Player and Player.Cartridge and Player.Cartridge.AllZObjects then
+    for _, o in pairs(Player.Cartridge.AllZObjects) do
+      if o.ObjIndex == objidx then
+        if o.OnClick ~= nil then
+          o:OnClick()
+          __refresh_objects()
+        end
+        break
+      end
     end
   end
 end
@@ -216,6 +234,7 @@ function toObject(item, routing)
     description = cleanstr(item.Description),
     icon        = mediaidx(item.Icon )      ,
     media       = mediaidx(item.Media)      ,
+    hasOnClick  = (item.OnClick ~= nil)     ,
     complete    = false                     ,
     distance    = 0                         ,
     bearing     = 0                         ,
@@ -230,15 +249,15 @@ function toObject(item, routing)
       obj.bearing  = b
     end
   end
-  if item.ClassName == "ZCharacter" or item.ClassName == "ZItem" then
+  if (item.ClassName == "ZCharacter" or item.ClassName == "ZItem") and item.CommandsArray then
     for k,v in ipairs(item.CommandsArray) do
         local cmd = {
-          idx     = v.Index         ,
-          text    = cleanstr(v.Text),
-          enabled = v.Enabled       ,
-          keyword = v.Keyword       ,
-          cmdwith = v.CmdWith       ,
-          withall = v.WorksWithAll  ,
+          idx     = v.Index             ,
+          text    = cleanstr(v.Text)    ,
+          enabled = (v.Enabled ~= false),
+          keyword = v.Keyword           ,
+          cmdwith = v.CmdWith           ,
+          withall = v.WorksWithAll      ,
           targets = {}
         }
         if v.CmdWith then

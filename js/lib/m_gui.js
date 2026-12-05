@@ -6,6 +6,7 @@
  * - Added PlayAudio and StopAudio handlers wired to Wherigo audio events
  * - Added automatic browser autoplay-policy retry on next user interaction
  * - Added audio playback state tracking and evt-gui-audio-state notifications for Stop Audio controls
+ * - Dispatched JS2LUA_ClickObject from ListScreen, rendered DetailScreen descriptions immediately on show, and hardened command rendering
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -216,16 +217,22 @@ define([
         ListScreen(idxScreen)
         break
       case DETAILSCREEN   :
-        var foundidx = undefined
-        var items = _screens[INVENTORYSCREEN].items
-        for(var i = 0 ; (i < items.length) ; i++) {
-          if (items[i].idx == idxObject) {
-            foundidx = i
-            break
+        var detailScreens = [INVENTORYSCREEN, ITEMSCREEN, TASKSCREEN, LOCATIONSCREEN]
+        var foundScreen = undefined
+        var foundObjIdx = undefined
+        for (var s = 0 ; s < detailScreens.length && foundScreen === undefined ; s++) {
+          var scrIdx = detailScreens[s]
+          var scrItems = _screens[scrIdx].items || []
+          for (var i = 0 ; i < scrItems.length ; i++) {
+            if (scrItems[i].idx == idxObject) {
+              foundScreen = scrIdx
+              foundObjIdx = scrItems[i].idx
+              break
+            }
           }
         }
-        if (foundidx != undefined) {
-          DetailScreen(INVENTORYSCREEN, i, false, false)
+        if (foundScreen !== undefined) {
+          DetailScreen(foundScreen, foundObjIdx, false, false)
         } else {
           console.debug("ERROR: ShowScreen", idxScreen, idxObject, "= item not found!")
         }
@@ -321,7 +328,11 @@ define([
             mTPL.seticon(data)
             mTPL.setrouting(data, mTPL.routxs)
             $("#"+data.id).on("click", { objidx: item.idx }, function(event) {
-              DetailScreen(screenidx, event.data.objidx, false, false)
+              event.preventDefault()
+              var clickedObjIdx = event.data.objidx
+              mLUA.Call("JS2LUA_ClickObject", clickedObjIdx)
+              if (__itembyobjidx(_screens[screenidx].items, clickedObjIdx) != undefined)
+                DetailScreen(screenidx, clickedObjIdx, false, false)
             })
           }
         } else {
@@ -329,7 +340,8 @@ define([
         }
       },
       onshow: function() {
-        $("#id-listscreen-back").click(function(event) {
+        $("#id-listscreen-back").on("click", function(event) {
+          event.preventDefault()
           mSCR.Hide(gobj)
         })
       }
@@ -367,16 +379,14 @@ define([
     }
     var item = __itembyobjidx(_screens[screenidx].items, objidx)
     var data = {
-      id          : "id-detailscreen"     ,
-      media       : undefined             ,
-      name        : undefined             ,
-      desc        : undefined             ,
-      needrouting : needrouting(screenidx),
-      distance    : undefined             ,
-      bearing     : undefined
+      id          : "id-detailscreen"                                         ,
+      media       : (item != undefined) ? item.media : false                  ,
+      name        : (item != undefined && item.name != null) ? item.name : "" ,
+      desc        : (item != undefined && item.description != null) ? item.description : "",
+      needrouting : needrouting(screenidx)                                    ,
+      distance    : (item != undefined && item.distance != null) ? item.distance : 0,
+      bearing     : (item != undefined && item.bearing != null) ? item.bearing : 0
     }
-    if (item != undefined)
-      data.media = item.media
 
     var gobj = {
       object: $(_.template(mTPL.dtl__0)(data)),
@@ -385,15 +395,16 @@ define([
         var item = __itembyobjidx(_screens[screenidx].items, objidx)
         if (item != undefined) {
           data.media    = item.media
-          data.name     = item.name
-          data.desc     = item.description
-          data.distance = item.distance
-          data.bearing  = item.bearing
+          data.name     = (item.name != null) ? item.name : ""
+          data.desc     = (item.description != null) ? item.description : ""
+          data.distance = (item.distance != null) ? item.distance : 0
+          data.bearing  = (item.bearing != null) ? item.bearing : 0
 
           mTPL.setimage(data)
           $("#"+data.id+"-name").html(data.name)
           $("#"+data.id+"-desc").html(data.desc)
-          mTPL.setrouting(data, mTPL.routxl)
+          if (data.needrouting)
+            mTPL.setrouting(data, mTPL.routxl)
 
           if (cmdwith) {
             DetailScreen_updateWithCmds(screenidx, objidx, cmdidx, gobj)
@@ -407,8 +418,13 @@ define([
       },
       onshow: function() {
         mTPL.setimage(data)
+        $("#"+data.id+"-name").html(data.name)
+        $("#"+data.id+"-desc").html(data.desc)
+        if (data.needrouting)
+          mTPL.setrouting(data, mTPL.routxl)
 
-        $("#id-detailscreen-ok").click(function(event) {
+        $("#id-detailscreen-ok").on("click", function(event) {
+          event.preventDefault()
           _back(gobj, screenidx, cmdwith)
         })
       }
@@ -439,9 +455,11 @@ define([
   function DetailScreen_updateCommands(screenidx, objidx, obj) {
     $("#id-detailscreen-items").empty()
     var item = __itembyobjidx(_screens[screenidx].items, objidx)
+    if (!item || !item.commands || item.commands.length === 0)
+      return
     for(var i = 0 ; i < item.commands.length ; i++) {
       var cmd = item.commands[i]
-      if (cmd.enabled) {
+      if (cmd && cmd.enabled !== false) {
         var data = {
           id      : "id-detailscreen-items-"+i,
           text    : cmd.text                  ,
@@ -452,12 +470,14 @@ define([
         if (cmd.cmdwith) {
           if (targetsAreVisible()) {
             $("#"+data.id).on("click", { cmdidx: cmd.idx }, function(event) {
+              event.preventDefault()
               mSCR.Hide(obj)
               DetailScreen(screenidx, objidx, true, event.data.cmdidx)
             })
           }
         } else {
           $("#"+data.id).on("click", { objidx: objidx, cmdidx: cmd.idx }, function(event) {
+            event.preventDefault()
             mSCR.Hide(obj)
             ExecuteCommand(event.data.objidx, event.data.cmdidx, false)
           })
@@ -469,7 +489,12 @@ define([
   function DetailScreen_updateWithCmds(screenidx, objidx, cmdidx, obj) {
     if (targetsAreVisible()) {
       $("#id-detailscreen-items").empty()
-      var item = __itembyobjidx(_screens[screenidx].items, objidx).commands[cmdidx-1]
+      var parentItem = __itembyobjidx(_screens[screenidx].items, objidx)
+      var item = parentItem && parentItem.commands && parentItem.commands[cmdidx-1]
+      if (!item || !item.targets) {
+        mSCR.Hide(obj)
+        return
+      }
       for(var i = 0 ; i < item.targets.length ; i++) {
         var tgt = item.targets[i]
         if (item.withall || targetIsVisible(tgt.ref)) {
@@ -481,6 +506,7 @@ define([
           }
           $("#id-detailscreen-items").append(_.template(mTPL.dtl__i)(data))
           $("#"+data.id).on("click", { cmdidx: cmdidx, tgtidx: tgt.idx }, function(event) {
+            event.preventDefault()
             mSCR.Hide(obj)
             ExecuteCommand(
               objidx, event.data.cmdidx, event.data.tgtidx

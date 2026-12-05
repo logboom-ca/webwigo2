@@ -21,7 +21,7 @@
  */
 
 var CACHE_PREFIX = 'webwigo-static-';
-var CACHE_NAME   = CACHE_PREFIX + 'v9';
+var CACHE_NAME   = CACHE_PREFIX + 'v10';
 
 var PRECACHE_ASSETS = [
   './',
